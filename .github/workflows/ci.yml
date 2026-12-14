@@ -1,0 +1,201 @@
+name: ci
+
+# The only required check is `ci-ok` (see docs/ci.md). Add or remove gates by editing its
+# `needs:` list; branch protection never has to change.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            code:
+              - '**/*.ts'
+              - '**/*.json'
+              - '**/*.ejs'
+              - 'bun.lock'
+              - 'bunfig.toml'
+              - '.bun-version'
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'compose*.yaml'
+              - '.github/workflows/ci.yml'
+
+  lint:
+    name: biome (changed files)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # Legacy files are not reformatted wholesale (that would conflict with every open branch):
+      # any file a PR touches must pass lint + format in full.
+      - name: biome ci on files changed vs the base branch
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="${{ github.sha }}~1"; fi
+          bunx biome ci --colors=force --changed --since="$BASE" --no-errors-on-unmatched .
+
+  typecheck:
+    name: tsc --noEmit
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+
+  test:
+    name: bun test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun test --coverage
+
+  docker:
+    name: docker build + trivy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t kritique-backend:ci .
+      # Report-only until the existing vulnerable dependencies are upgraded (tracked issue);
+      # then flip --exit-code to 1.
+      - name: Trivy image scan (report)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --no-progress --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
+            kritique-backend:ci | tee "$RUNNER_TEMP/trivy.txt"
+          { echo '### Trivy (CRITICAL/HIGH, fixable)'; echo '```'; grep -E '^Total|^[a-z].*\(' "$RUNNER_TEMP/trivy.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  audit:
+    name: bun audit (report)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # Report-only for the same reason as Trivy. New vulnerable deps are blocked by
+      # `dependency-review` below.
+      - run: |
+          bun audit --audit-level=high | tee "$RUNNER_TEMP/audit.txt" || true
+          { echo '### bun audit'; tail -1 "$RUNNER_TEMP/audit.txt" 2>/dev/null; grep -E 'vulnerabilities' "$RUNNER_TEMP/audit.txt" || true; } >> "$GITHUB_STEP_SUMMARY"
+
+  secrets:
+    name: gitleaks (new commits)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Pinned binary verified by SHA-256 rather than gitleaks-action (flaky release downloads).
+      - name: Cache gitleaks
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gitleaks-bin
+          key: gitleaks-8.30.1-linux-x64
+      - name: Install gitleaks
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/gitleaks-bin
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 --max-time 60 \
+            -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C ~/.cache/gitleaks-bin gitleaks
+      - name: Scan the commits this run introduces
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then range="$BEFORE..$AFTER"
+          else range="$AFTER~1..$AFTER"; fi
+          echo "range: $range"
+          ~/.cache/gitleaks-bin/gitleaks git --no-banner --redact -v --log-opts="$range" .
+
+  dependency-review:
+    name: dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, lint, typecheck, test, docker, audit, secrets, dependency-review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Skipped jobs (docs-only change) count as passing; failed or cancelled ones do not.
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "::error::A required gate failed."; exit 1 ;;
+          esac
