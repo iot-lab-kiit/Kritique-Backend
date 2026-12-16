@@ -7,6 +7,7 @@ Backend API for the Kritique teacher review platform. Built with Express, TypeSc
 - [Setup](#setup)
 - [Environment Variables](#environment-variables)
 - [Running the Server](#running-the-server)
+- [OpenAPI v2 and Prism mock](#openapi-v2-and-prism-mock)
 - [API Overview](#api-overview)
 - [Response Format](#response-format)
 - [API Routes](#api-routes)
@@ -60,6 +61,49 @@ npm start
 ```
 
 ---
+
+## OpenAPI v2 and Prism mock
+
+[The OpenAPI v2 contract](openapi/v2.yaml) defines the Worker API for app developers.
+Run the mock from the repository root with Bun installed. Prism serves synthetic examples without Firebase, MongoDB, or D1.
+
+```sh
+bunx @stoplight/prism-cli@5.16.0 mock openapi/v2.yaml
+```
+
+Point a desktop or iOS Simulator client at `http://127.0.0.1:4010/v2`, or an Android Emulator at
+`http://10.0.2.2:4010/v2` with the mock listening on the host interface (`-h 0.0.0.0`).
+Send a dummy bearer token for protected routes. Prism checks request shape and returns static fixtures.
+Votes, writes and pagination do not change mock state.
+
+```sh
+# Public endpoint
+curl -i http://127.0.0.1:4010/v2/universities
+
+# First page and end-of-list fixtures
+PRISM_TOKEN=prism-demo
+curl -i -H "Authorization: Bearer ${PRISM_TOKEN}" http://127.0.0.1:4010/v2/faculty
+curl -i -H "Authorization: Bearer ${PRISM_TOKEN}" -H 'Prefer: example=lastPage' \
+  'http://127.0.0.1:4010/v2/faculty?cursor=demo-next'
+
+# Simulate an App Check rejection with a valid mock bearer header
+curl -i -H "Authorization: Bearer ${PRISM_TOKEN}" -H 'Prefer: code=403, example=appCheckFailed' \
+  http://127.0.0.1:4010/v2/me
+```
+
+Use `Prefer: code=429` to simulate throttling and inspect `Retry-After`.
+For a duplicate review, send a valid `POST /v2/reviews` with `Prefer: code=409`.
+Prism's own validation diagnostics can use a different shape. Select a documented error with
+`Prefer` and a valid request to exercise the app's error decoder.
+
+Run the same lint as CI from the repository root.
+
+```sh
+bunx @stoplight/spectral-cli@6.17.1 lint --ruleset openapi/.spectral.yaml --fail-severity warn openapi/v2.yaml
+```
+
+Update the OpenAPI contract before implementing v2 endpoint changes and include synthetic example
+payloads for app and backend review. The routes below describe the current Express v1 API.
 
 ## API Overview
 
