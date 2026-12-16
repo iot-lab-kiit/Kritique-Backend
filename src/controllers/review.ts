@@ -1,10 +1,9 @@
-import UserModel from "../model/user";
-import ReviewModel from "../model/review";
-import { Request, Response } from "express";
-import FacultyModel from "../model/faculty";
-import ReviewVoteModel from "../model/reviewVote";
-import { review, reviewQuery } from "../@types/review";
+import type { Request, Response } from "express";
+import type { SortOrder } from "mongoose";
 import { createResponse } from "../../response";
+// import { isProfane } from "../lib/profanity";
+import type { NewRequest } from "../@types/express";
+import type { review, reviewQuery } from "../@types/review";
 import {
   ALREADY_REVIEWED,
   ALREADY_VOTED,
@@ -21,8 +20,10 @@ import {
   VOTE_NOT_FOUND,
   VOTE_REMOVED,
 } from "../constants/statusCode";
-// import { isProfane } from "../lib/profanity";
-import { NewRequest } from "../@types/express";
+import FacultyModel from "../model/faculty";
+import ReviewModel from "../model/review";
+import ReviewVoteModel from "../model/reviewVote";
+import UserModel from "../model/user";
 
 async function recomputeCategoryAverages(facultyId: string) {
   const reviews = await ReviewModel.find({ createdFor: facultyId });
@@ -148,10 +149,10 @@ export const createReview = async (req: NewRequest, res: Response) => {
     });
     await newReview.save();
 
-    let newrating = newReview.rating;
-    let total = faculty.totalRatings;
-    let avgRating = faculty.avgRating;
-    let newavg = (avgRating * total + newrating) / (total + 1);
+    const newrating = newReview.rating;
+    const total = faculty.totalRatings;
+    const avgRating = faculty.avgRating;
+    const newavg = (avgRating * total + newrating) / (total + 1);
 
     faculty.avgRating = newavg;
     faculty.reviewList.push(newReview._id);
@@ -164,7 +165,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { returnOriginal: false }
+      { returnOriginal: false },
     );
     if (!updatedFaculty)
       return res.send(createResponse(FACULTY_NOT_FOUND, null));
@@ -193,7 +194,7 @@ export const getFacultyReviewById = async (req: Request, res: Response) => {
     });
     faculty.totalRatings = totalCount;
 
-    const sortOption =
+    const sortOption: Record<string, SortOrder> =
       sort === "top" ? { upvotes: -1, createdAt: -1 } : { createdAt: -1 };
 
     const reviews = await ReviewModel.find({ createdFor: facultyId })
@@ -235,28 +236,38 @@ export const updateReview = async (req: Request, res: Response) => {
       marksRating,
       feedback,
     }: review = req.body;
-    if (!id || (!rating && !feedback && teachingRating == null && behaviourRating == null && marksRating == null))
+    if (
+      !id ||
+      (!rating &&
+        !feedback &&
+        teachingRating == null &&
+        behaviourRating == null &&
+        marksRating == null)
+    )
       return res.send(createResponse(INVALID_REQUEST, null));
 
     const review = await ReviewModel.findById(id);
     if (!review) return res.send(createResponse(REVIEW_NOT_FOUND, null));
 
-    let oldRating = review.rating;
+    const oldRating = review.rating;
     if (rating) {
       if (rating >= 1.0 && rating <= 5.0) review.rating = rating;
       else return res.send(createResponse(INVALID_REQUEST, null));
     }
 
     if (teachingRating != null) {
-      if (teachingRating >= 1.0 && teachingRating <= 5.0) review.teachingRating = teachingRating;
+      if (teachingRating >= 1.0 && teachingRating <= 5.0)
+        review.teachingRating = teachingRating;
       else return res.send(createResponse(INVALID_REQUEST, null));
     }
     if (behaviourRating != null) {
-      if (behaviourRating >= 1.0 && behaviourRating <= 5.0) review.behaviourRating = behaviourRating;
+      if (behaviourRating >= 1.0 && behaviourRating <= 5.0)
+        review.behaviourRating = behaviourRating;
       else return res.send(createResponse(INVALID_REQUEST, null));
     }
     if (marksRating != null) {
-      if (marksRating >= 1.0 && marksRating <= 5.0) review.marksRating = marksRating;
+      if (marksRating >= 1.0 && marksRating <= 5.0)
+        review.marksRating = marksRating;
       else return res.send(createResponse(INVALID_REQUEST, null));
     }
 
@@ -270,7 +281,7 @@ export const updateReview = async (req: Request, res: Response) => {
         marksRating: review.marksRating,
         feedback: review.feedback,
       },
-      { timestamps: true }
+      { timestamps: true },
     );
 
     const facId = review.createdFor.toString();
@@ -278,9 +289,9 @@ export const updateReview = async (req: Request, res: Response) => {
     if (!faculty) return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
     if (rating) {
-      let total = faculty.totalRatings;
-      let avg = faculty.avgRating;
-      let newavg = (avg * total - oldRating + rating) / total;
+      const total = faculty.totalRatings;
+      const avg = faculty.avgRating;
+      const newavg = (avg * total - oldRating + rating) / total;
       faculty.avgRating = newavg;
     }
 
@@ -291,7 +302,7 @@ export const updateReview = async (req: Request, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { new: true }
+      { new: true },
     );
 
     await recomputeCategoryAverages(facId);
@@ -317,14 +328,14 @@ export const deleteReview = async (req: Request, res: Response) => {
 
     faculty.reviewList = faculty.reviewList.filter((r) => r.toString() !== id);
 
-    let totalRatings = faculty.totalRatings;
-    let avgRating = faculty.avgRating;
+    const totalRatings = faculty.totalRatings;
+    const avgRating = faculty.avgRating;
 
     if (totalRatings == 1) {
       faculty.avgRating = 0;
       faculty.totalRatings = 0;
     } else {
-      let newAvg =
+      const newAvg =
         (totalRatings * avgRating - review.rating) / (totalRatings - 1);
       faculty.avgRating = newAvg;
       faculty.totalRatings = totalRatings - 1;
@@ -337,7 +348,7 @@ export const deleteReview = async (req: Request, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { returnOriginal: false }
+      { returnOriginal: false },
     );
     await ReviewVoteModel.deleteMany({ review: id });
     await ReviewModel.findByIdAndDelete(id);

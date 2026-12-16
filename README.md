@@ -42,6 +42,12 @@ Create a `.env` file based on `.env.example`:
 | `ALLOW_KIIT_ONLY` | Set `"true"` to restrict to `@kiit.ac.in` emails |
 | `ENFORCE_APP_VERSION` | Set `"true"` to enforce version header |
 | `APP_VERSION` | Expected app version for version enforcement |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins including scheme and port if applicable. Empty by default. |
+| `TRUSTED_PROXY_NETWORKS` | Comma-separated addresses or CIDRs for reverse proxies that control forwarded headers. Empty by default. |
+
+The Express server gives each client IP 30 requests per minute on `/authenticate` and a shared 300
+requests per minute across `/reviews`, `/faculties`, and `/bookmark`. The limits are per server
+process. Behind a reverse proxy, configure its trusted network so the buckets key on client IPs.
 
 ## Running the Server
 
