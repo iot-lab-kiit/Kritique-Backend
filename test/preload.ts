@@ -12,3 +12,5 @@ process.env.FIREBASE_PRIVATE_KEY = privateKey
   .toString();
 process.env.ACCESS_TOKEN_DISABLED = "false";
 process.env.ENFORCE_APP_VERSION = "false";
+process.env.CORS_ALLOWED_ORIGINS = "https://app.example";
+process.env.TRUSTED_PROXY_NETWORKS = "";
