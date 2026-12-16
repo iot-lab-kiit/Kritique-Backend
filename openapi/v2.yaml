@@ -1,0 +1,2628 @@
+openapi: 3.0.3
+info:
+  title: Kritique API
+  version: 2.0.0
+  description: >-
+    Mobile API for Kritique. The server resolves identity and university from
+    the verified Firebase token. University content is scoped to that
+    university. List cursors are opaque, tied to the original query, and become
+    null at the end of a list. JSON uses camelCase and UTC timestamps.
+
+
+    Authenticated operations use a Firebase bearer token. When App Check
+    enforcement is enabled, they additionally require X-Firebase-AppCheck.
+    Bearer rejection uses 401 UNAUTHORIZED. App Check rejection uses 403
+    APP_CHECK_FAILED. A 401 alone gives clients no POST or PATCH replay
+    guarantee.
+  contact:
+    name: Kritique maintainers
+    url: 'https://github.com/iot-lab-kiit/Kritique-Backend'
+servers:
+  - url: 'http://127.0.0.1:4010'
+    description: Local Prism mock
+tags:
+  - name: Account
+    description: Authenticated account and terms.
+  - name: Bookmarks
+    description: The caller’s saved faculty.
+  - name: Devices
+    description: Device registration for push notifications.
+  - name: Faculty
+    description: 'Faculty directory, search and reactions.'
+  - name: Feedback
+    description: Product feedback and bug reports.
+  - name: Health
+    description: Service health and readiness.
+  - name: Replies
+    description: One level of discussion beneath a review.
+  - name: Reviews
+    description: 'Reviews, history and votes.'
+  - name: Safety
+    description: Reporting and blocking.
+  - name: Universities
+    description: Public university directory.
+security:
+  - FirebaseBearer: []
+paths:
+  /healthz:
+    get:
+      tags:
+        - Health
+      operationId: getHealth
+      summary: Check service liveness
+      description: Checks whether the Worker can serve requests.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /readyz:
+    get:
+      tags:
+        - Health
+      operationId: getReadiness
+      summary: Check service readiness
+      description: Checks whether the Worker can reach D1.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v2/universities:
+    get:
+      tags:
+        - Universities
+      operationId: listUniversities
+      summary: List active universities
+      description: >-
+        Public pre-sign-in directory for the university picker. Successful
+        responses may be cached at the edge.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              description: Public directory cache policy.
+              required: false
+              schema:
+                type: string
+              example: 'public, max-age=300'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UniversityPage'
+              example:
+                items:
+                  - slug: demo
+                    name: Demo University
+                    shortName: Demo
+                    logoUrl: null
+                    domains:
+                      - university.example
+                    providers:
+                      - google
+                    status: active
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me:
+    get:
+      tags:
+        - Account
+      operationId: getMe
+      summary: Get the caller’s account
+      description: >-
+        Returns the account for the verified identity and its current terms
+        acceptance state.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                id: demo-account
+                name: Demo Student
+                anonName: Quiet Finch
+                email: student@university.example
+                photoUrl: null
+                universitySlug: demo
+                termsVersion: demo-terms-1
+                termsAcceptedAt: '2026-01-15T10:20:30Z'
+                termsAcceptanceRequired: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Account
+      operationId: ensureMe
+      summary: Provision the caller’s account
+      description: >-
+        Idempotently creates the account on first sign-in and returns the
+        current account on repeat calls. Identity and university come from the
+        verified token.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                id: demo-account
+                name: Demo Student
+                anonName: Quiet Finch
+                email: student@university.example
+                photoUrl: null
+                universitySlug: demo
+                termsVersion: demo-terms-1
+                termsAcceptedAt: '2026-01-15T10:20:30Z'
+                termsAcceptanceRequired: false
+        '201':
+          description: Account created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                id: demo-account
+                name: Demo Student
+                anonName: Quiet Finch
+                email: student@university.example
+                photoUrl: null
+                universitySlug: demo
+                termsVersion: demo-terms-1
+                termsAcceptedAt: '2026-01-15T10:20:30Z'
+                termsAcceptanceRequired: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Account
+      operationId: deleteMe
+      summary: Delete the caller’s account
+      description: >-
+        Deletes the account associated with the authenticated identity.
+        Associated content is deleted or anonymized according to the account
+        deletion policy.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me/terms:
+    post:
+      tags:
+        - Account
+      operationId: acceptTerms
+      summary: Accept current terms
+      description: Records the caller’s acceptance of the specified terms version.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermsAcceptance'
+            example:
+              termsVersion: demo-terms-1
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                id: demo-account
+                name: Demo Student
+                anonName: Quiet Finch
+                email: student@university.example
+                photoUrl: null
+                universitySlug: demo
+                termsVersion: demo-terms-1
+                termsAcceptedAt: '2026-01-15T10:20:30Z'
+                termsAcceptanceRequired: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/faculty:
+    get:
+      tags:
+        - Faculty
+      operationId: listFaculty
+      summary: List faculty
+      description: Returns faculty for the caller’s university.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacultyPage'
+              examples:
+                firstPage:
+                  value:
+                    items:
+                      - id: demo-faculty
+                        name: Demo Faculty
+                        department: Mathematics
+                        photoUrl: null
+                        experience: 6
+                        avgRating: 4.5
+                        totalRatings: 2
+                    nextCursor: demo-next
+                lastPage:
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/faculty/search:
+    get:
+      tags:
+        - Faculty
+      operationId: searchFaculty
+      summary: Search faculty
+      description: >-
+        Searches faculty by name, department and course within the caller’s
+        university.
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/Department'
+        - $ref: '#/components/parameters/FacultySort'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacultyPage'
+              example:
+                items:
+                  - id: demo-faculty
+                    name: Demo Faculty
+                    department: Mathematics
+                    photoUrl: null
+                    experience: 6
+                    avgRating: 4.5
+                    totalRatings: 2
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/faculty/{facultyId}':
+    parameters:
+      - $ref: '#/components/parameters/FacultyId'
+    get:
+      tags:
+        - Faculty
+      operationId: getFaculty
+      summary: Get faculty details
+      description: Returns the faculty profile and rating aggregates.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faculty'
+              example:
+                id: demo-faculty
+                name: Demo Faculty
+                department: Mathematics
+                photoUrl: null
+                experience: 6
+                avgRating: 4.5
+                totalRatings: 2
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/faculty/{facultyId}/reactions':
+    parameters:
+      - $ref: '#/components/parameters/FacultyId'
+    get:
+      tags:
+        - Faculty
+      operationId: getFacultyReactions
+      summary: Get faculty reactions
+      description: Returns counts and the caller’s current reaction.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionCounts'
+              example:
+                likes: 3
+                dislikes: 0
+                myReaction: like
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Faculty
+      operationId: setFacultyReaction
+      summary: Set a faculty reaction
+      description: Idempotently sets or changes the caller’s reaction.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReactionInput'
+            example:
+              type: like
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionCounts'
+              example:
+                likes: 3
+                dislikes: 0
+                myReaction: like
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Faculty
+      operationId: removeFacultyReaction
+      summary: Remove a faculty reaction
+      description: Removes the caller’s reaction if present.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/faculty/{facultyId}/reviews':
+    parameters:
+      - $ref: '#/components/parameters/FacultyId'
+    get:
+      tags:
+        - Reviews
+      operationId: listFacultyReviews
+      summary: List reviews for a faculty member
+      description: >-
+        Returns visible reviews, optionally sorted by net votes. The caller
+        receives their own vote and ownership flags.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/ReviewSort'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+              example:
+                items:
+                  - id: demo-review
+                    facultyId: demo-faculty
+                    author:
+                      id: demo-reviewer
+                      anonName: Curious Finch
+                    rating: 4.5
+                    feedback: The practice problems helped me understand the material.
+                    createdAt: '2026-01-15T10:20:30Z'
+                    updatedAt: '2026-01-15T10:20:30Z'
+                    status: published
+                    isMine: false
+                    replyCount: 1
+                    upvotes: 2
+                    downvotes: 0
+                    myVote: 0
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/reviews:
+    get:
+      tags:
+        - Reviews
+      operationId: listReviews
+      summary: List reviews
+      description: Returns visible reviews within the caller’s university.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/ReviewSort'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+              example:
+                items:
+                  - id: demo-review
+                    facultyId: demo-faculty
+                    author:
+                      id: demo-reviewer
+                      anonName: Curious Finch
+                    rating: 4.5
+                    feedback: The practice problems helped me understand the material.
+                    createdAt: '2026-01-15T10:20:30Z'
+                    updatedAt: '2026-01-15T10:20:30Z'
+                    status: published
+                    isMine: false
+                    replyCount: 1
+                    upvotes: 2
+                    downvotes: 0
+                    myVote: 0
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Reviews
+      operationId: createReview
+      summary: Create a review
+      description: >-
+        Submits one review per faculty member per caller. The returned
+        moderation status indicates its visibility.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReview'
+            example:
+              facultyId: demo-faculty
+              rating: 4.5
+              feedback: The practice problems helped me understand the material.
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                id: demo-own-review
+                facultyId: demo-faculty
+                author:
+                  id: demo-account
+                  anonName: Quiet Finch
+                rating: 4.5
+                feedback: The practice problems helped me understand the material.
+                createdAt: '2026-01-15T10:20:30Z'
+                updatedAt: '2026-01-15T10:20:30Z'
+                status: pending
+                isMine: true
+                replyCount: 0
+                upvotes: 0
+                downvotes: 0
+                myVote: 0
+        '400':
+          description: Invalid review submission.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: VALIDATION_FAILED
+                  message: Check the review fields.
+                  requestId: 00000000-0000-4000-8000-000000000026
+                  fields:
+                    feedback: REQUIRED
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The caller already reviewed this faculty member.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: ALREADY_REVIEWED
+                  message: You already reviewed this faculty member.
+                  requestId: 00000000-0000-4000-8000-000000000026
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/reviews/{reviewId}':
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    patch:
+      tags:
+        - Reviews
+      operationId: updateReview
+      summary: Edit a review
+      description: >-
+        Updates the caller’s own review in place, recalculates aggregates as
+        needed, and reruns moderation. Omitted fields keep their values.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReview'
+            example:
+              rating: 5
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                id: demo-own-review
+                facultyId: demo-faculty
+                author:
+                  id: demo-account
+                  anonName: Quiet Finch
+                rating: 5
+                feedback: The practice problems helped me understand the material.
+                createdAt: '2026-01-15T10:20:30Z'
+                updatedAt: '2026-01-15T10:20:30Z'
+                status: pending
+                isMine: true
+                replyCount: 0
+                upvotes: 0
+                downvotes: 0
+                myVote: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Reviews
+      operationId: deleteReview
+      summary: Delete a review
+      description: Deletes the caller’s own review and hides its replies.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me/reviews:
+    get:
+      tags:
+        - Reviews
+      operationId: listMyReviews
+      summary: List the caller’s review history
+      description: Includes the caller’s submitted reviews and their moderation states.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+              example:
+                items:
+                  - id: demo-own-review
+                    facultyId: demo-faculty
+                    author:
+                      id: demo-account
+                      anonName: Quiet Finch
+                    rating: 4.5
+                    feedback: The practice problems helped me understand the material.
+                    createdAt: '2026-01-15T10:20:30Z'
+                    updatedAt: '2026-01-15T10:20:30Z'
+                    status: pending
+                    isMine: true
+                    replyCount: 0
+                    upvotes: 0
+                    downvotes: 0
+                    myVote: 0
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/reviews/{reviewId}/vote':
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    get:
+      tags:
+        - Reviews
+      operationId: getReviewVote
+      summary: Get review vote counts
+      description: Returns the review’s counts and the caller’s current vote.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoteCounts'
+              example:
+                upvotes: 2
+                downvotes: 0
+                myVote: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Reviews
+      operationId: castReviewVote
+      summary: Set a review vote
+      description: >-
+        Idempotently sets the caller’s vote to helpful (1) or not helpful (-1).
+        Counts reflect the change.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoteInput'
+            example:
+              value: 1
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoteCounts'
+              example:
+                upvotes: 3
+                downvotes: 0
+                myVote: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller owns the review or lacks permission to vote.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                appCheckFailed:
+                  value:
+                    error:
+                      code: APP_CHECK_FAILED
+                      message: App attestation could not be verified.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                unsupportedUniversity:
+                  value:
+                    error:
+                      code: UNIVERSITY_NOT_SUPPORTED
+                      message: This university is not supported.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                unverifiedEmail:
+                  value:
+                    error:
+                      code: EMAIL_NOT_VERIFIED
+                      message: A verified email address is required.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                forbidden:
+                  value:
+                    error:
+                      code: FORBIDDEN
+                      message: You do not have permission to perform this action.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                banned:
+                  value:
+                    error:
+                      code: BANNED
+                      message: This account cannot perform this action.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                termsRequired:
+                  value:
+                    error:
+                      code: TERMS_REQUIRED
+                      message: Accept the current terms to continue.
+                      requestId: 00000000-0000-4000-8000-000000000026
+                cannotVoteOwnReview:
+                  value:
+                    error:
+                      code: CANNOT_VOTE_OWN_REVIEW
+                      message: You cannot vote on your own review.
+                      requestId: 00000000-0000-4000-8000-000000000026
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Reviews
+      operationId: removeReviewVote
+      summary: Remove a review vote
+      description: >-
+        Clears the caller’s vote if present and returns current counts with
+        myVote set to zero.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoteCounts'
+              example:
+                upvotes: 2
+                downvotes: 0
+                myVote: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me/bookmarks:
+    get:
+      tags:
+        - Bookmarks
+      operationId: listBookmarks
+      summary: List bookmarks
+      description: 'Returns saved faculty IDs for the caller, most recently saved first.'
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkPage'
+              example:
+                items:
+                  - facultyId: demo-faculty
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/me/bookmarks/{facultyId}':
+    parameters:
+      - $ref: '#/components/parameters/FacultyId'
+    put:
+      tags:
+        - Bookmarks
+      operationId: saveBookmark
+      summary: Save a bookmark
+      description: Idempotently bookmarks a faculty member in the caller’s university.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Bookmarks
+      operationId: deleteBookmark
+      summary: Remove a bookmark
+      description: Removes the caller’s bookmark if present.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/reviews/{reviewId}/replies':
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    get:
+      tags:
+        - Replies
+      operationId: listReplies
+      summary: List replies
+      description: >-
+        Returns visible direct replies for a review, excluding content from
+        users blocked by the caller.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyPage'
+              example:
+                items:
+                  - id: demo-reply
+                    reviewId: demo-review
+                    author:
+                      id: demo-account
+                      anonName: Quiet Finch
+                    text: The examples also helped me.
+                    status: published
+                    isMine: true
+                    createdAt: '2026-01-15T10:20:30Z'
+                    updatedAt: '2026-01-15T10:20:30Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Replies
+      operationId: createReply
+      summary: Create a reply
+      description: Submits a direct reply to a review for moderation.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyInput'
+            example:
+              text: The examples also helped me.
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reply'
+              example:
+                id: demo-reply
+                reviewId: demo-review
+                author:
+                  id: demo-account
+                  anonName: Quiet Finch
+                text: The examples also helped me.
+                status: pending
+                isMine: true
+                createdAt: '2026-01-15T10:20:30Z'
+                updatedAt: '2026-01-15T10:20:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/replies/{replyId}':
+    parameters:
+      - $ref: '#/components/parameters/ReplyId'
+    get:
+      tags:
+        - Replies
+      operationId: getReply
+      summary: Get a reply
+      description: Returns a reply visible to the caller.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reply'
+              example:
+                id: demo-reply
+                reviewId: demo-review
+                author:
+                  id: demo-account
+                  anonName: Quiet Finch
+                text: The examples also helped me.
+                status: published
+                isMine: true
+                createdAt: '2026-01-15T10:20:30Z'
+                updatedAt: '2026-01-15T10:20:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Replies
+      operationId: updateReply
+      summary: Edit a reply
+      description: Edits the caller’s reply and reruns moderation.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyInput'
+            example:
+              text: The examples also helped me.
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reply'
+              example:
+                id: demo-reply
+                reviewId: demo-review
+                author:
+                  id: demo-account
+                  anonName: Quiet Finch
+                text: The examples also helped me.
+                status: pending
+                isMine: true
+                createdAt: '2026-01-15T10:20:30Z'
+                updatedAt: '2026-01-15T10:20:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Replies
+      operationId: deleteReply
+      summary: Delete a reply
+      description: Deletes the caller’s own reply.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/reports:
+    post:
+      tags:
+        - Safety
+      operationId: createReport
+      summary: Report content or a user
+      description: >-
+        Submits a report once per caller per target and returns a receipt for
+        the submission.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+            example:
+              targetType: review
+              targetId: demo-review
+              reason: spam
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionReceipt'
+              example:
+                id: demo-report
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: This caller has already reported the target.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: ALREADY_REPORTED
+                  message: You already submitted a report for this target.
+                  requestId: 00000000-0000-4000-8000-000000000026
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/blocks/{userId}':
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags:
+        - Safety
+      operationId: blockUser
+      summary: Block a user
+      description: >-
+        Idempotently blocks the targeted pseudonymous author. Their reviews and
+        replies are omitted for the caller.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Safety
+      operationId: unblockUser
+      summary: Unblock a user
+      description: Removes the caller’s block if present.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/feedback:
+    post:
+      tags:
+        - Feedback
+      operationId: submitFeedback
+      summary: Submit feedback
+      description: Submits a product suggestion or bug report and returns a receipt.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackInput'
+            example:
+              category: bug
+              message: The demo list scrolls to the top.
+              appVersion: 3.0.0
+              device: Demo handset
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionReceipt'
+              example:
+                id: demo-feedback
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me/devices:
+    put:
+      tags:
+        - Devices
+      operationId: registerDevice
+      summary: Register a device token
+      description: >-
+        Idempotently associates the FCM token with the caller for push
+        notifications.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceInput'
+            example:
+              token: demo-fcm-token
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Devices
+      operationId: unregisterDevice
+      summary: Unregister a device token
+      description: >-
+        Removes the FCM token from the caller’s devices if present. Send the
+        token in the JSON body.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceInput'
+            example:
+              token: demo-fcm-token
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    FirebaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase ID token from the native Firebase SDK.
+  headers:
+    RequestId:
+      description: Echoed or server-assigned correlation ID.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      example: 00000000-0000-4000-8000-000000000026
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: >-
+        Continue the same list with its previous nextCursor. Omit on the first
+        page.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+      example: demo-next
+    Limit:
+      name: limit
+      in: query
+      description: Maximum items in this page.
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    ReviewSort:
+      name: sort
+      in: query
+      description: Order by newest or by helpfulness.
+      required: false
+      schema:
+        type: string
+        enum:
+          - newest
+          - helpful
+        default: newest
+      example: helpful
+    FacultySort:
+      name: sort
+      in: query
+      description: 'Order matching faculty by rating, review count or trending score.'
+      required: false
+      schema:
+        type: string
+        enum:
+          - rating
+          - reviews
+          - trending
+        default: rating
+      example: rating
+    SearchQuery:
+      name: q
+      in: query
+      description: 'Full-text query over faculty names, departments and courses.'
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      example: algebra
+    Department:
+      name: department
+      in: query
+      description: Filter by department.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+      example: Mathematics
+    AppVersion:
+      name: X-App-Version
+      in: header
+      description: App version. Send from mobile clients.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+      example: 3.0.0
+    Platform:
+      name: X-Platform
+      in: header
+      description: Client platform. Send from mobile clients.
+      required: false
+      schema:
+        type: string
+        enum:
+          - android
+          - ios
+      example: android
+    RequestId:
+      name: X-Request-Id
+      in: header
+      description: >-
+        Optional client UUID for correlation. The server assigns an ID if
+        omitted.
+      required: false
+      schema:
+        type: string
+        format: uuid
+      example: 00000000-0000-4000-8000-000000000026
+    Language:
+      name: Accept-Language
+      in: header
+      description: Preferred language for server-generated messages.
+      required: false
+      schema:
+        type: string
+      example: en-IN
+    FacultyId:
+      name: facultyId
+      in: path
+      description: Opaque resource identifier.
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+      example: demo-faculty
+    ReviewId:
+      name: reviewId
+      in: path
+      description: Opaque resource identifier.
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+      example: demo-review
+    ReplyId:
+      name: replyId
+      in: path
+      description: Opaque resource identifier.
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+      example: demo-reply
+    UserId:
+      name: userId
+      in: path
+      description: Opaque resource identifier.
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+      example: demo-reviewer
+    AppCheck:
+      name: X-Firebase-AppCheck
+      in: header
+      description: >-
+        Firebase App Check token. Required when the environment enforces App
+        Check.
+      required: false
+      schema:
+        type: string
+        minLength: 1
+      example: prism-demo-app-check
+  responses:
+    BadRequest:
+      description: 'Invalid request body, query, cursor or request metadata.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Check the request fields.
+              requestId: 00000000-0000-4000-8000-000000000026
+    InvalidPage:
+      description: 'Invalid list query, cursor or request metadata.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Check the query parameters.
+              requestId: 00000000-0000-4000-8000-000000000026
+              fields:
+                limit: OUT_OF_RANGE
+    Unauthorized:
+      description: 'Missing, invalid or expired Firebase bearer token.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        WWW-Authenticate:
+          description: Bearer authentication challenge.
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: A valid Firebase ID token is required.
+              requestId: 00000000-0000-4000-8000-000000000026
+    Forbidden:
+      description: >-
+        Rejected app attestation, unsupported university, or insufficient
+        permission.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            appCheckFailed:
+              value:
+                error:
+                  code: APP_CHECK_FAILED
+                  message: App attestation could not be verified.
+                  requestId: 00000000-0000-4000-8000-000000000026
+            unsupportedUniversity:
+              value:
+                error:
+                  code: UNIVERSITY_NOT_SUPPORTED
+                  message: This university is not supported.
+                  requestId: 00000000-0000-4000-8000-000000000026
+            unverifiedEmail:
+              value:
+                error:
+                  code: EMAIL_NOT_VERIFIED
+                  message: A verified email address is required.
+                  requestId: 00000000-0000-4000-8000-000000000026
+            forbidden:
+              value:
+                error:
+                  code: FORBIDDEN
+                  message: You do not have permission to perform this action.
+                  requestId: 00000000-0000-4000-8000-000000000026
+            banned:
+              value:
+                error:
+                  code: BANNED
+                  message: This account cannot perform this action.
+                  requestId: 00000000-0000-4000-8000-000000000026
+            termsRequired:
+              value:
+                error:
+                  code: TERMS_REQUIRED
+                  message: Accept the current terms to continue.
+                  requestId: 00000000-0000-4000-8000-000000000026
+    NotFound:
+      description: Resource is absent or is unavailable to the caller.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found.
+              requestId: 00000000-0000-4000-8000-000000000026
+    RateLimited:
+      description: Request rate exceeds the current budget.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          description: Seconds before the client may try again.
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+          example: 30
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Try again later.
+              requestId: 00000000-0000-4000-8000-000000000026
+    ServerError:
+      description: Unexpected server error.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: The request could not be completed.
+              requestId: 00000000-0000-4000-8000-000000000026
+    Unavailable:
+      description: Service or required dependency temporarily unavailable.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: The service is temporarily unavailable.
+              requestId: 00000000-0000-4000-8000-000000000026
+  schemas:
+    OpaqueId:
+      type: string
+      minLength: 1
+      description: >-
+        Opaque identifier. Migrated resources can retain legacy ObjectId
+        strings.
+    UtcTimestamp:
+      type: string
+      format: date-time
+      pattern: Z$
+      example: '2026-01-15T10:20:30Z'
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - requestId
+          properties:
+            code:
+              type: string
+              pattern: '^[A-Z][A-Z0-9_]*$'
+            message:
+              type: string
+              minLength: 1
+              description: Diagnostic text. Localize using the code in the app.
+            fields:
+              type: object
+              description: Field paths mapped to machine-readable validation reasons.
+              additionalProperties:
+                type: string
+                pattern: '^[A-Z][A-Z0-9_]*$'
+            requestId:
+              type: string
+              minLength: 1
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    University:
+      type: object
+      required:
+        - slug
+        - name
+        - shortName
+        - logoUrl
+        - domains
+        - providers
+        - status
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        shortName:
+          type: string
+        logoUrl:
+          type: string
+          format: uri
+          nullable: true
+        domains:
+          type: array
+          items:
+            type: string
+        providers:
+          type: array
+          items:
+            type: string
+            enum:
+              - google
+              - microsoft
+        status:
+          type: string
+          enum:
+            - active
+    Account:
+      type: object
+      required:
+        - id
+        - name
+        - anonName
+        - email
+        - photoUrl
+        - universitySlug
+        - termsVersion
+        - termsAcceptedAt
+        - termsAcceptanceRequired
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        name:
+          type: string
+        anonName:
+          type: string
+        email:
+          type: string
+          format: email
+        photoUrl:
+          type: string
+          format: uri
+          nullable: true
+        universitySlug:
+          type: string
+        termsVersion:
+          type: string
+          nullable: true
+        termsAcceptedAt:
+          type: string
+          format: date-time
+          pattern: Z$
+          nullable: true
+        termsAcceptanceRequired:
+          type: boolean
+    TermsAcceptance:
+      type: object
+      required:
+        - termsVersion
+      properties:
+        termsVersion:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    Faculty:
+      type: object
+      required:
+        - id
+        - name
+        - department
+        - photoUrl
+        - avgRating
+        - totalRatings
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        name:
+          type: string
+        department:
+          type: string
+          nullable: true
+        photoUrl:
+          type: string
+          format: uri
+          nullable: true
+        experience:
+          type: number
+          minimum: 0
+        avgRating:
+          type: number
+          minimum: 0
+          maximum: 5
+        totalRatings:
+          type: integer
+          minimum: 0
+        criteriaAverages:
+          type: object
+          properties:
+            teaching:
+              type: number
+              minimum: 0
+              maximum: 5
+            grading:
+              type: number
+              minimum: 0
+              maximum: 5
+            attendance:
+              type: number
+              minimum: 0
+              maximum: 5
+            approachability:
+              type: number
+              minimum: 0
+              maximum: 5
+          description: An average is omitted when no ratings exist for that criterion.
+    ReviewCriteria:
+      type: object
+      properties:
+        teaching:
+          type: integer
+          minimum: 1
+          maximum: 5
+        grading:
+          type: integer
+          minimum: 1
+          maximum: 5
+        attendance:
+          type: integer
+          minimum: 1
+          maximum: 5
+        approachability:
+          type: integer
+          minimum: 1
+          maximum: 5
+      minProperties: 1
+      additionalProperties: false
+    ReviewAuthor:
+      type: object
+      required:
+        - id
+        - anonName
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        anonName:
+          type: string
+      description: >-
+        Pseudonymous author. The moderation target ID is opaque and scoped to
+        the university. Real names, email and Firebase UIDs are private.
+    Review:
+      type: object
+      required:
+        - id
+        - facultyId
+        - author
+        - rating
+        - createdAt
+        - updatedAt
+        - status
+        - isMine
+        - replyCount
+        - upvotes
+        - downvotes
+        - myVote
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        facultyId:
+          $ref: '#/components/schemas/OpaqueId'
+        author:
+          $ref: '#/components/schemas/ReviewAuthor'
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+        feedback:
+          type: string
+          minLength: 1
+        criteria:
+          $ref: '#/components/schemas/ReviewCriteria'
+        course:
+          type: string
+          minLength: 1
+        semester:
+          type: string
+          minLength: 1
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        status:
+          type: string
+          enum:
+            - pending
+            - published
+            - hidden
+            - rejected
+        isMine:
+          type: boolean
+        replyCount:
+          type: integer
+          minimum: 0
+        upvotes:
+          type: integer
+          minimum: 0
+        downvotes:
+          type: integer
+          minimum: 0
+        myVote:
+          type: integer
+          enum:
+            - -1
+            - 0
+            - 1
+    CreateReview:
+      type: object
+      required:
+        - facultyId
+        - rating
+        - feedback
+      properties:
+        facultyId:
+          $ref: '#/components/schemas/OpaqueId'
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+        feedback:
+          type: string
+          minLength: 1
+        criteria:
+          $ref: '#/components/schemas/ReviewCriteria'
+        course:
+          type: string
+          minLength: 1
+        semester:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    UpdateReview:
+      type: object
+      properties:
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+        feedback:
+          type: string
+          minLength: 1
+        criteria:
+          $ref: '#/components/schemas/ReviewCriteria'
+        course:
+          type: string
+          minLength: 1
+        semester:
+          type: string
+          minLength: 1
+      minProperties: 1
+      additionalProperties: false
+    VoteInput:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          type: integer
+          enum:
+            - -1
+            - 1
+      additionalProperties: false
+    VoteCounts:
+      type: object
+      required:
+        - upvotes
+        - downvotes
+        - myVote
+      properties:
+        upvotes:
+          type: integer
+          minimum: 0
+        downvotes:
+          type: integer
+          minimum: 0
+        myVote:
+          type: integer
+          enum:
+            - -1
+            - 0
+            - 1
+    ReactionInput:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - like
+            - dislike
+      additionalProperties: false
+    ReactionCounts:
+      type: object
+      required:
+        - likes
+        - dislikes
+        - myReaction
+      properties:
+        likes:
+          type: integer
+          minimum: 0
+        dislikes:
+          type: integer
+          minimum: 0
+        myReaction:
+          type: string
+          nullable: true
+          enum:
+            - like
+            - dislike
+            - null
+    Bookmark:
+      type: object
+      required:
+        - facultyId
+      properties:
+        facultyId:
+          $ref: '#/components/schemas/OpaqueId'
+    Reply:
+      type: object
+      required:
+        - id
+        - reviewId
+        - author
+        - text
+        - status
+        - isMine
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        reviewId:
+          $ref: '#/components/schemas/OpaqueId'
+        author:
+          $ref: '#/components/schemas/ReviewAuthor'
+        text:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - published
+            - hidden
+            - rejected
+        isMine:
+          type: boolean
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        updatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    ReplyInput:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    ReportInput:
+      type: object
+      required:
+        - targetType
+        - targetId
+        - reason
+      properties:
+        targetType:
+          type: string
+          enum:
+            - review
+            - reply
+            - user
+        targetId:
+          $ref: '#/components/schemas/OpaqueId'
+        reason:
+          type: string
+          enum:
+            - harassment
+            - personalInfo
+            - falseInfo
+            - spam
+            - other
+        note:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    SubmissionReceipt:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+    FeedbackInput:
+      type: object
+      required:
+        - category
+        - message
+        - appVersion
+        - device
+      properties:
+        category:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+        appVersion:
+          type: string
+          minLength: 1
+        device:
+          type: string
+          minLength: 1
+          description: Device model or OS description without a device identifier.
+      additionalProperties: false
+    DeviceInput:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: FCM registration token. Keep it out of URLs and logs.
+      additionalProperties: false
+    UniversityPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/University'
+          description: Active universities only.
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
+    FacultyPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Faculty'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
+    ReviewPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
+    BookmarkPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bookmark'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
+    ReplyPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reply'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
