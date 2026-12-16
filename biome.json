@@ -12,7 +12,7 @@
       "!**/*.md",
       "!**/*.ejs",
       "!src/constants/*.json",
-      "!bun.lock",
+      "!**/bun.lock",
       "!**/*.yml",
       "!**/*.yaml"
     ]
