@@ -26,6 +26,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      worker: ${{ steps.filter.outputs.worker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -42,6 +43,11 @@ jobs:
               - 'Dockerfile'
               - '.dockerignore'
               - 'compose*.yaml'
+              - '.github/workflows/ci.yml'
+            worker:
+              - 'worker/**'
+              - '.bun-version'
+              - 'biome.json'
               - '.github/workflows/ci.yml'
 
   lint:
@@ -197,10 +203,35 @@ jobs:
           bun-version-file: .bun-version
       - run: bunx @stoplight/spectral-cli@6.17.1 lint --ruleset openapi/.spectral.yaml --fail-severity warn openapi/v2.yaml
 
+  worker:
+    name: Worker (${{ matrix.check }})
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, typecheck, test]
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run "${{ matrix.check }}"
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint, typecheck, test, docker, audit, secrets, dependency-review, spectral]
+    needs: [changes, lint, typecheck, test, docker, audit, secrets, dependency-review, spectral, worker]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
