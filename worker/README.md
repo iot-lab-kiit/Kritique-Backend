@@ -40,6 +40,11 @@ signing keys and an in-process JWKS response.
 - Public operations (`security: []`) are registered in `src/index.ts` above the
   `app.use("/v2/*", firebaseAuth)` line; everything else goes below it and can read
   `c.get("firebaseUser")`.
+- Protected routes also get `c.get("university")`, resolved from the verified email domain (an
+  unsupported domain is `403 UNIVERSITY_NOT_SUPPORTED`), and `c.get("account")`, which is null
+  until `PUT /v2/me` provisions it.
+- Filter every query on university content with `scoped(table, university.id, ...)` from
+  `src/db/scope.ts`. Rows from another university must look absent (`404`).
 - Validate every body, query and path with `validate(target, schema)` from
   `src/middleware/validate.ts`. It answers `400 VALIDATION_FAILED` with per-field reasons. A bare
   `zValidator` would leak zod's error object instead.

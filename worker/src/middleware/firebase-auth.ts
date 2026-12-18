@@ -13,11 +13,18 @@ const googleKeys = createRemoteJWKSet(
   ),
 );
 
+export type FirebaseUser = {
+  uid: string;
+  email: string;
+  name?: string;
+  picture?: string;
+};
+
 export type FirebaseAuthEnv = {
   Bindings: Pick<Cloudflare.Env, "FIREBASE_PROJECT_ID">;
   Variables: {
     requestId: string;
-    firebaseUser: { uid: string; email: string };
+    firebaseUser: FirebaseUser;
   };
 };
 
@@ -72,7 +79,8 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
       return unavailable();
     }
 
-    const { aud, auth_time, email, email_verified, iat, sub } = payload;
+    const { aud, auth_time, email, email_verified, iat, name, picture, sub } =
+      payload;
     const now = Math.floor(Date.now() / 1000);
     if (
       aud !== projectId ||
@@ -98,7 +106,12 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
       );
     }
 
-    c.set("firebaseUser", { uid: sub, email });
+    c.set("firebaseUser", {
+      uid: sub,
+      email,
+      ...(typeof name === "string" && name && { name }),
+      ...(typeof picture === "string" && picture && { picture }),
+    });
     await next();
   });
 }
