@@ -365,3 +365,56 @@ describe("updateReview", () => {
     expect(missing.status).toBe(404);
   });
 });
+
+describe("criteria, course and semester (#52)", () => {
+  it.each([
+    [{ criteria: { teaching: 0 } }, { "criteria.teaching": "OUT_OF_RANGE" }],
+    [{ criteria: { teaching: 6 } }, { "criteria.teaching": "OUT_OF_RANGE" }],
+    [{ criteria: { behaviour: 3 } }, { "criteria.behaviour": "UNKNOWN_FIELD" }],
+    [{ course: "" }, { course: "TOO_SHORT" }],
+    [{ course: "x".repeat(101) }, { course: "TOO_LONG" }],
+    [{ semester: 5 }, { semester: "INVALID" }],
+  ])("rejects %j", async (extra, fields) => {
+    const res = await create(bob, {
+      facultyId: "f-2",
+      rating: 3,
+      feedback: "x",
+      ...extra,
+    });
+    expect(res.problems).toEqual([]);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ error: { fields } });
+  });
+
+  it("renders migrated reviews that have only legacy ratings", async () => {
+    const [bobRow] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.firebaseUid, bob.uid));
+    await db.insert(faculty).values({
+      id: "f-legacy",
+      universityId: "kiit",
+      name: "Legacy",
+    });
+    await db.insert(reviews).values({
+      id: "r-legacy",
+      universityId: "kiit",
+      userId: bobRow.id,
+      facultyId: "f-legacy",
+      rating: 3.5,
+      feedback: "From v1.",
+      legacyTeachingRating: 4,
+      legacyBehaviourRating: 3,
+      legacyMarksRating: 3.5,
+      status: "published",
+    });
+    const res = await call(alice, "get", "/v2/faculty/{facultyId}/reviews", {
+      path: "/v2/faculty/f-legacy/reviews",
+    });
+    expect(res.problems).toEqual([]);
+    const [review] = (res.body as { items: Record<string, unknown>[] }).items;
+    expect(review).toMatchObject({ id: "r-legacy", rating: 3.5 });
+    expect(review).not.toHaveProperty("criteria");
+    expect(review).not.toHaveProperty("course");
+  });
+});
