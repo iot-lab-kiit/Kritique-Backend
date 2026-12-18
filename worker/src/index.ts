@@ -1,14 +1,13 @@
 import { Hono } from "hono";
+import { onError, type WorkerEnv } from "./middleware/error";
+import { requestId } from "./middleware/request-id";
+import universities from "./routes/universities";
 
-const app = new Hono();
+const app = new Hono<WorkerEnv>();
+app.use("*", requestId);
+app.onError(onError);
 
-app.get("/healthz", (c) => {
-  const requestId =
-    c.req.header("X-Request-Id") ||
-    c.req.header("cf-ray") ||
-    crypto.randomUUID();
-  c.header("X-Request-Id", requestId);
-  return c.json({ status: "ok" });
-});
+app.get("/healthz", (c) => c.json({ status: "ok" }));
+app.route("/v2/universities", universities);
 
 export default app;

@@ -18,7 +18,12 @@ The health route does not require Firebase configuration.
 
 Define tables in `src/db/schema.ts` and run `bun run db:generate` to generate SQL and snapshots in
 `migrations/`. Apply generated migrations with `bunx wrangler d1 migrations apply DB --local`.
-The first application schema is tracked in [#39](https://github.com/iot-lab-kiit/Kritique-Backend/issues/39).
+The migrations create the initial schema and seed KIIT with its email domain. After applying
+them, the public university picker can call the local Worker without credentials.
+
+```sh
+curl -i http://127.0.0.1:8787/v2/universities
+```
 
 ```sh
 bun run lint
