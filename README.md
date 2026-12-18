@@ -117,7 +117,18 @@ All routes return responses in this format:
 }
 ```
 
-Routes mounted under `/reviews`, `/faculties`, and `/bookmark` require Firebase auth (Bearer token in `Authorization` header). Routes under `/authenticate`, `/review`, `/faculty` do not require auth.
+Routes mounted under `/reviews`, `/faculties`, and `/bookmark` require a Firebase bearer token.
+`POST /authenticate` accepts the bearer token in its JSON body. `DELETE /authenticate/:id` requires
+a verified bearer token and the path UID must match that token. A mismatched UID returns HTTP 403.
+
+The admin HTML routes `/review` and `/faculty` require a verified Firebase ID token carrying the
+custom claim `admin: true` in the Authorization header. Administrators must have the claim assigned
+by a trusted Firebase administrator and refresh their ID token afterward. The Mongo user role
+field is legacy profile data. Client sign-in requests cannot assign administrator access.
+The server refuses to start in production with `ACCESS_TOKEN_DISABLED=true`.
+
+Invalid v1 route parameters, JSON bodies and query parameters return HTTP 400 with the legacy
+error envelope. Review edits, deletions and user history require ownership.
 
 ---
 
@@ -137,6 +148,8 @@ Routes mounted under `/reviews`, `/faculties`, and `/bookmark` require Firebase 
 { "token": "Bearer <firebase_id_token>", "role": "user" }
 ```
 
+The optional role must be `user`.
+
 **Response (200):** Returns the user object (`uid`, `name`, `anon_name`, `email`, `photoUrl`, `role`, `status`, `bookmark`).
 
 ---
@@ -154,9 +167,9 @@ Routes mounted under `/reviews`, `/faculties`, and `/bookmark` require Firebase 
 
 | Param | Type | Description |
 |---|---|---|
-| `limit` | number | Results per page (default: 10) |
+| `limit` | number | Results per page (default: 10, max: 100) |
 | `page` | number | Page number (0-indexed) |
-| `name` | string | Search by name (case-insensitive regex) |
+| `name` | string | Search by literal name substring (case-insensitive) |
 | `ids` | string | Comma-separated faculty IDs for bulk fetch (for side-by-side comparison) |
 
 **Examples:**
@@ -219,7 +232,7 @@ GET /faculties/?ids=id1,id2,id3
 
 | Param | Type | Description |
 |---|---|---|
-| `limit` | number | Results per page (default: 10) |
+| `limit` | number | Results per page (default: 10, max: 100) |
 | `page` | number | Page number (0-indexed) |
 | `sort` | string | `"top"` to sort by most upvotes first (default: newest first) |
 

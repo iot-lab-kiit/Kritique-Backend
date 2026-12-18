@@ -4,12 +4,12 @@ import {
   getBookmark,
   removeFromBookmark,
 } from "../controllers/bookmark";
+import { bookmarkBody, validate } from "../middleware/validate";
 
 const router = express.Router();
 
-// JSON
-router.get("/", getBookmark);
-router.post("/", addToBookmark);
-router.delete("/", removeFromBookmark);
+router.get("/", validate(), getBookmark);
+router.post("/", validate({ body: bookmarkBody }), addToBookmark);
+router.delete("/", validate({ body: bookmarkBody }), removeFromBookmark);
 
 export default router;

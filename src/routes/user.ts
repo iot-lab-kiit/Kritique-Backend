@@ -1,9 +1,16 @@
 import express from "express";
-const router = express.Router();
-import { authToken } from "../middleware/auth";
 import { authorizeUser, deleteUser } from "../controllers/user";
+import { requireAccountAuth } from "../middleware/auth";
+import { loginBody, uidParams, validate } from "../middleware/validate";
 
-router.post("/", authorizeUser);
-router.delete("/:id", authToken, deleteUser);
+const router = express.Router();
+
+router.post("/", validate({ body: loginBody }), authorizeUser);
+router.delete(
+  "/:id",
+  requireAccountAuth,
+  validate({ params: uidParams }),
+  deleteUser,
+);
 
 export default router;

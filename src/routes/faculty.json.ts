@@ -1,27 +1,36 @@
 import express from "express";
+import { getAllFaculty, getFacultyById } from "../controllers/faculty";
 import {
-  createFaculty,
-  deleteFaculty,
-  getAllFaculty,
-  getFacultyById,
-  updateFaculty,
-} from "../controllers/faculty";
-import {
+  getFacultyReactions,
   reactToFaculty,
   removeReaction,
-  getFacultyReactions,
 } from "../controllers/reaction";
+import {
+  facultyQuery,
+  idParams,
+  pagination,
+  reactionBody,
+  validate,
+} from "../middleware/validate";
+
 const router = express.Router();
 
-// JSON
-router.get("/", getAllFaculty);
-// router.post("/", createFaculty);
-router.get("/:id", getFacultyById);
-// router.put("/:id", updateFaculty);
-// router.delete("/:id/", deleteFaculty);
-
-router.post("/:id/reaction", reactToFaculty);
-router.delete("/:id/reaction", removeReaction);
-router.get("/:id/reactions", getFacultyReactions);
+router.get("/", validate({ query: facultyQuery }), getAllFaculty);
+router.get(
+  "/:id",
+  validate({ params: idParams, query: pagination }),
+  getFacultyById,
+);
+router.post(
+  "/:id/reaction",
+  validate({ params: idParams, body: reactionBody }),
+  reactToFaculty,
+);
+router.delete("/:id/reaction", validate({ params: idParams }), removeReaction);
+router.get(
+  "/:id/reactions",
+  validate({ params: idParams }),
+  getFacultyReactions,
+);
 
 export default router;

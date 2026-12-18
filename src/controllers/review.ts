@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type { SortOrder } from "mongoose";
+import type { SortOrder, Types } from "mongoose";
 import { createResponse } from "../../response";
 // import { isProfane } from "../lib/profanity";
 import type { NewRequest } from "../@types/express";
@@ -15,6 +15,8 @@ import {
   PROFANITY_DETECTED,
   REVIEW_NOT_FOUND,
   SUCCESSFUL,
+  TOKEN_REQUIRED,
+  UNAUTHORIZED,
   UPDATED,
   USER_NOT_FOUND,
   VOTE_NOT_FOUND,
@@ -25,7 +27,7 @@ import ReviewModel from "../model/review";
 import ReviewVoteModel from "../model/reviewVote";
 import UserModel from "../model/user";
 
-async function recomputeCategoryAverages(facultyId: string) {
+async function recomputeCategoryAverages(facultyId: Types.ObjectId) {
   const reviews = await ReviewModel.find({ createdFor: facultyId });
 
   let teachingSum = 0,
@@ -57,12 +59,14 @@ async function recomputeCategoryAverages(facultyId: string) {
   });
 }
 
-export const getUserHistory = async (req: Request, res: Response) => {
+export const getUserHistory = async (req: NewRequest, res: Response) => {
   try {
     const { limit, page } = req.query as unknown as reviewQuery;
-    const id = req.params.id;
-    if (!id) return res.send(createResponse(INVALID_REQUEST, null));
-    const user = await UserModel.findOne({ uid: id }).select("_id");
+    const uid = req.user?.uid;
+    if (!uid) return res.status(401).send(createResponse(TOKEN_REQUIRED, null));
+    if (req.params.id !== uid)
+      return res.status(403).send(createResponse(UNAUTHORIZED, null));
+    const user = await UserModel.findOne({ uid }).select("_id");
     if (!user) return res.send(createResponse(USER_NOT_FOUND, null));
 
     const reviews = await ReviewModel.find({ createdBy: user?._id })
@@ -129,7 +133,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     const user = await UserModel.findOne({ uid: req.user.uid });
     if (!user) return res.send(createResponse(USER_NOT_FOUND, null));
 
-    const faculty = await FacultyModel.findById(createdFor);
+    const faculty = await FacultyModel.findById(String(createdFor));
     if (!faculty) return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
     for (const reviewId of faculty.reviewList) {
@@ -159,7 +163,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     faculty.totalRatings = total + 1;
 
     const updatedFaculty = await FacultyModel.findByIdAndUpdate(
-      createdFor,
+      faculty._id,
       {
         avgRating: faculty.avgRating,
         totalRatings: faculty.totalRatings,
@@ -170,7 +174,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     if (!updatedFaculty)
       return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
-    await recomputeCategoryAverages(createdFor);
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(CREATED, newReview));
   } catch (error: any) {
@@ -226,7 +230,7 @@ export const getFacultyReviewById = async (req: Request, res: Response) => {
   }
 };
 
-export const updateReview = async (req: Request, res: Response) => {
+export const updateReview = async (req: NewRequest, res: Response) => {
   try {
     const id = req.params.reviewId;
     const {
@@ -248,6 +252,12 @@ export const updateReview = async (req: Request, res: Response) => {
 
     const review = await ReviewModel.findById(id);
     if (!review) return res.send(createResponse(REVIEW_NOT_FOUND, null));
+    if (!req.user)
+      return res.status(401).send(createResponse(TOKEN_REQUIRED, null));
+    const owner = await UserModel.findOne({ uid: req.user.uid }).select("_id");
+    if (!owner || !review.createdBy.equals(owner._id)) {
+      return res.status(403).send(createResponse(UNAUTHORIZED, null));
+    }
 
     const oldRating = review.rating;
     if (rating) {
@@ -272,17 +282,7 @@ export const updateReview = async (req: Request, res: Response) => {
     }
 
     if (feedback) review.feedback = feedback;
-    const newReview = await ReviewModel.findByIdAndUpdate(
-      id,
-      {
-        rating: review.rating,
-        teachingRating: review.teachingRating,
-        behaviourRating: review.behaviourRating,
-        marksRating: review.marksRating,
-        feedback: review.feedback,
-      },
-      { timestamps: true },
-    );
+    const newReview = await review.save();
 
     const facId = review.createdFor.toString();
     const faculty = await FacultyModel.findById(facId);
@@ -305,7 +305,7 @@ export const updateReview = async (req: Request, res: Response) => {
       { new: true },
     );
 
-    await recomputeCategoryAverages(facId);
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(UPDATED, newReview));
   } catch (error: any) {
@@ -314,13 +314,19 @@ export const updateReview = async (req: Request, res: Response) => {
   }
 };
 
-export const deleteReview = async (req: Request, res: Response) => {
+export const deleteReview = async (req: NewRequest, res: Response) => {
   try {
     const { id } = req.params;
     if (!id) return res.send(createResponse(INVALID_REQUEST, null));
 
     const review = await ReviewModel.findById(id);
     if (!review) return res.send(createResponse(REVIEW_NOT_FOUND, null));
+    if (!req.user)
+      return res.status(401).send(createResponse(TOKEN_REQUIRED, null));
+    const owner = await UserModel.findOne({ uid: req.user.uid }).select("_id");
+    if (!owner || !review.createdBy.equals(owner._id)) {
+      return res.status(403).send(createResponse(UNAUTHORIZED, null));
+    }
 
     // Get the faculty for which the review is being created and remove it from the list. And Update the faculty
     const faculty = await FacultyModel.findById(review.createdFor.toString());
@@ -353,7 +359,7 @@ export const deleteReview = async (req: Request, res: Response) => {
     await ReviewVoteModel.deleteMany({ review: id });
     await ReviewModel.findByIdAndDelete(id);
 
-    await recomputeCategoryAverages(review.createdFor.toString());
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(DELETED, {}));
   } catch (error: any) {
