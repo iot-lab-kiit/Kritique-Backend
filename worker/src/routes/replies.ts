@@ -74,7 +74,7 @@ const publishedReview = async (
   )[0];
 
 // Recomputed in the same batch as the reply write.
-const refreshReplyCount = (db: Db, reviewId: string) =>
+export const refreshReplyCount = (db: Db, reviewId: string) =>
   db
     .update(reviews)
     .set({

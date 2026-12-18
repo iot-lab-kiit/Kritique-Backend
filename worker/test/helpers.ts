@@ -27,7 +27,11 @@ export async function call(
   user: TestUser,
   method: Method,
   template: string,
-  options: { path?: string; body?: unknown } = {},
+  options: {
+    path?: string;
+    body?: unknown;
+    env?: Partial<Cloudflare.Env>;
+  } = {},
 ) {
   const res = await app.request(
     `https://api.test${options.path ?? template}`,
@@ -43,7 +47,7 @@ export async function call(
       body:
         options.body === undefined ? undefined : JSON.stringify(options.body),
     },
-    env,
+    { ...env, ...options.env },
   );
   const { problems, body } = await checkResponse(res, method, template);
   return { status: res.status, headers: res.headers, body, problems };
