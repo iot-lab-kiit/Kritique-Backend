@@ -1,16 +1,13 @@
 import express from "express";
 import {
-  renderCreateReview,
   renderFacultyReviews,
   renderGetAllReviews,
-  renderUpdateReview,
 } from "../controllers/review";
+import { idParams, validate } from "../middleware/validate";
+
 const router = express.Router();
 
-// HTML
-router.get("/", renderGetAllReviews);
-router.get("/:id/", renderFacultyReviews);
-// router.get("/create", renderCreateReview);
-// router.get("/update/:id", renderUpdateReview);
+router.get("/", validate(), renderGetAllReviews);
+router.get("/:id", validate({ params: idParams }), renderFacultyReviews);
 
 export default router;

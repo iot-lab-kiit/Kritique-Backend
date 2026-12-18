@@ -1,9 +1,7 @@
-import { Request, Response } from "express";
-import FacultyModel from "../model/faculty";
-import FacultyReactionModel from "../model/facultyReaction";
-import UserModel from "../model/user";
-import { facultyQuery } from "../@types/faculty";
+import type { Request, Response } from "express";
 import { createResponse } from "../../response";
+import { NewRequest } from "../@types/express";
+import type { facultyQuery } from "../@types/faculty";
 import {
   ALREADY_REACTED,
   CREATED,
@@ -17,7 +15,9 @@ import {
   UPDATED,
   USER_NOT_FOUND,
 } from "../constants/statusCode";
-import { NewRequest } from "../@types/express";
+import FacultyModel from "../model/faculty";
+import FacultyReactionModel from "../model/facultyReaction";
+import UserModel from "../model/user";
 
 export const getAllFaculty = async (req: Request, res: Response) => {
   try {
@@ -25,8 +25,9 @@ export const getAllFaculty = async (req: Request, res: Response) => {
 
     if (ids) {
       const idArray = ids.split(",").map((id) => id.trim());
-      const faculties = await FacultyModel.find({ _id: { $in: idArray } })
-        .select("-reviewList -createdAt -updatedAt -__v");
+      const faculties = await FacultyModel.find({
+        _id: { $in: idArray },
+      }).select("-reviewList -createdAt -updatedAt -__v");
       if (faculties.length === 0)
         return res.send(createResponse(FACULTY_NOT_FOUND, null));
       return res.send(createResponse(SUCCESSFUL, faculties));
@@ -34,7 +35,10 @@ export const getAllFaculty = async (req: Request, res: Response) => {
 
     if (name) {
       const faculties = await FacultyModel.find({
-        name: { $regex: name.trim() as string, $options: "i" },
+        name: {
+          $regex: name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+          $options: "i",
+        },
       })
         .select("-reviewList -createdAt -updatedAt -__v")
         .limit(limit ? limit : 10)
@@ -113,7 +117,7 @@ export const updateFaculty = async (req: Request, res: Response) => {
     const facultyData = await FacultyModel.findByIdAndUpdate(
       id,
       { name, experience, photoUrl },
-      { new: true }
+      { new: true },
     );
     if (!facultyData) return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
