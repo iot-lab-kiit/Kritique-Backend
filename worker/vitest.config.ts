@@ -11,4 +11,9 @@ export default defineConfig({
       },
     })),
   ],
+  test: {
+    // obscenity ships CommonJS behind an ESM wrapper; pre-bundle it like
+    // wrangler's esbuild does.
+    deps: { optimizer: { ssr: { enabled: true, include: ["obscenity"] } } },
+  },
 });

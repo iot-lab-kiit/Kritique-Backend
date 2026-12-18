@@ -805,6 +805,8 @@ paths:
                   code: ALREADY_REVIEWED
                   message: You already reviewed this faculty member.
                   requestId: 00000000-0000-4000-8000-000000000026
+        '422':
+          $ref: '#/components/responses/ContentRejected'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -868,6 +870,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ContentRejected'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1337,6 +1341,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ContentRejected'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1438,6 +1444,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ContentRejected'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1997,6 +2005,25 @@ components:
               code: NOT_FOUND
               message: Resource not found.
               requestId: 00000000-0000-4000-8000-000000000026
+    ContentRejected:
+      description: >-
+        The text contains a severe term (a hateful slur or sexual violence) and was
+        not saved. Other profanity is accepted and served masked. `fields` names
+        the rejected field.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CONTENT_REJECTED
+              message: The text contains language that isn't allowed.
+              requestId: 00000000-0000-4000-8000-000000000026
+              fields:
+                feedback: PROHIBITED_LANGUAGE
     RateLimited:
       description: Request rate exceeds the current budget.
       headers:
@@ -2291,6 +2318,7 @@ components:
           maximum: 5
         feedback:
           type: string
+          description: Served with profanity masked; matched words keep their first letter.
           minLength: 1
         criteria:
           $ref: '#/components/schemas/ReviewCriteria'
@@ -2461,6 +2489,7 @@ components:
           $ref: '#/components/schemas/ReviewAuthor'
         text:
           type: string
+          description: Served with profanity masked; matched words keep their first letter.
         status:
           type: string
           enum:
