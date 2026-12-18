@@ -377,7 +377,7 @@ describe("v1 security", () => {
       expect(update).toHaveBeenCalledWith(
         id,
         expect.objectContaining({ avgRating: 5 }),
-        { new: true },
+        { returnDocument: "after" },
       );
       expect(averages).toHaveBeenCalledWith({ createdFor: facultyDoc._id });
     } finally {

@@ -171,7 +171,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { returnOriginal: false },
+      { returnDocument: "after" },
     );
     if (!updatedFaculty)
       return res.send(createResponse(FACULTY_NOT_FOUND, null));
@@ -304,7 +304,7 @@ export const updateReview = async (req: NewRequest, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     await recomputeCategoryAverages(faculty._id);
@@ -356,7 +356,7 @@ export const deleteReview = async (req: NewRequest, res: Response) => {
         totalRatings: faculty.totalRatings,
         reviewList: faculty.reviewList,
       },
-      { returnOriginal: false },
+      { returnDocument: "after" },
     );
     await ReviewVoteModel.deleteMany({ review: id });
     await ReviewModel.findByIdAndDelete(id);

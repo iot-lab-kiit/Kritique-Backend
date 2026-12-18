@@ -114,7 +114,7 @@ export const updateFaculty = async (req: Request, res: Response) => {
     const facultyData = await FacultyModel.findByIdAndUpdate(
       id,
       { name, experience, photoUrl },
-      { new: true },
+      { returnDocument: "after" },
     );
     if (!facultyData) return res.send(createResponse(FACULTY_NOT_FOUND, null));
 

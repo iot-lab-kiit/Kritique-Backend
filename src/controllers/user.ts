@@ -108,7 +108,7 @@ export const deleteUser = async (req: NewRequest, res: Response) => {
             totalRatings: faculty.totalRatings,
             reviewList: faculty.reviewList,
           },
-          { returnOriginal: false },
+          { returnDocument: "after" },
         );
 
         await ReviewVoteModel.deleteMany({ review: userHistory[i]._id });
