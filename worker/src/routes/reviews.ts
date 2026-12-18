@@ -285,6 +285,104 @@ routes.post("/", validate("json", createSchema), async (c) => {
 
 const reviewParam = validate("param", z.strictObject({ reviewId: opaqueId }));
 
+// The caller's own review, or the error response to send instead. Others'
+// unpublished reviews look absent; published ones are visible, so a refusal
+// says why.
+async function ownReview(
+  c: Context<TenantEnv>,
+  db: ReturnType<typeof createDb>,
+  reviewId: string,
+  accountId: string,
+) {
+  const [review] = await db
+    .select()
+    .from(reviews)
+    .where(scoped(reviews, c.get("university").id, eq(reviews.id, reviewId)));
+  const isMine = review?.userId === accountId;
+  if (!review || (!isMine && review.status !== "published")) {
+    return { error: apiError(c, 404, "NOT_FOUND", "Resource not found.") };
+  }
+  if (!isMine) {
+    return {
+      error: apiError(
+        c,
+        403,
+        "FORBIDDEN",
+        "You do not have permission to perform this action.",
+      ),
+    };
+  }
+  return { review };
+}
+
+const updateSchema = z
+  .strictObject({
+    rating: reviewFields.rating.optional(),
+    feedback: reviewFields.feedback.optional(),
+    criteria: reviewFields.criteria.optional(),
+    course: reviewFields.course.optional(),
+    semester: reviewFields.semester.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0);
+
+// Edits in place, so a failed edit can't lose the review. Omitted fields, and
+// omitted criteria, keep their values.
+routes.patch(
+  "/:reviewId",
+  reviewParam,
+  validate("json", updateSchema),
+  async (c) => {
+    const account = c.get("account");
+    if (!account) return accountRequired(c);
+    const { reviewId } = c.req.valid("param");
+    const { feedback, criteria, ...rest } = c.req.valid("json");
+    const university = c.get("university");
+    const db = createDb(c.env.DB);
+
+    const found = await ownReview(c, db, reviewId, account.id);
+    if (found.error) return found.error;
+
+    let masked: { maskedFeedback?: string | null } = {};
+    if (feedback !== undefined) {
+      const check = checkText(feedback, university.slug);
+      if (check.action === "reject") return contentRejected(c, "feedback");
+      masked = {
+        maskedFeedback: check.action === "mask" ? check.masked : null,
+      };
+    }
+
+    // ponytail: stays published until AI moderation (#58) re-queues edits.
+    const [[updated], , [vote]] = await db.batch([
+      db
+        .update(reviews)
+        .set({
+          ...rest,
+          ...criteria,
+          ...(feedback !== undefined && { feedback }),
+          ...masked,
+          updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+        })
+        .where(
+          scoped(
+            reviews,
+            university.id,
+            and(eq(reviews.id, reviewId), eq(reviews.userId, account.id)),
+          ),
+        )
+        .returning(),
+      refreshFacultyStats(db, university.id, found.review.facultyId),
+      db
+        .select({ value: votes.value })
+        .from(votes)
+        .where(and(eq(votes.reviewId, reviewId), eq(votes.userId, account.id))),
+    ]);
+    if (!updated) return apiError(c, 404, "NOT_FOUND", "Resource not found.");
+    return c.json(
+      toReview(updated, account.anonName, account.id, vote?.value ?? null),
+    );
+  },
+);
+
 routes.delete("/:reviewId", reviewParam, async (c) => {
   const account = c.get("account");
   if (!account) return accountRequired(c);
@@ -292,28 +390,8 @@ routes.delete("/:reviewId", reviewParam, async (c) => {
   const university = c.get("university");
   const db = createDb(c.env.DB);
 
-  const [review] = await db
-    .select({
-      userId: reviews.userId,
-      facultyId: reviews.facultyId,
-      status: reviews.status,
-    })
-    .from(reviews)
-    .where(scoped(reviews, university.id, eq(reviews.id, reviewId)));
-  const isMine = review?.userId === account.id;
-  // Others' unpublished reviews look absent; published ones are visible, so
-  // say why the delete is refused.
-  if (!review || (!isMine && review.status !== "published")) {
-    return apiError(c, 404, "NOT_FOUND", "Resource not found.");
-  }
-  if (!isMine) {
-    return apiError(
-      c,
-      403,
-      "FORBIDDEN",
-      "You do not have permission to perform this action.",
-    );
-  }
+  const found = await ownReview(c, db, reviewId, account.id);
+  if (found.error) return found.error;
 
   // Votes, replies and reports go with it (ON DELETE CASCADE).
   await db.batch([
@@ -326,7 +404,7 @@ routes.delete("/:reviewId", reviewParam, async (c) => {
           and(eq(reviews.id, reviewId), eq(reviews.userId, account.id)),
         ),
       ),
-    refreshFacultyStats(db, university.id, review.facultyId),
+    refreshFacultyStats(db, university.id, found.review.facultyId),
   ]);
   return c.body(null, 204);
 });
