@@ -6,6 +6,7 @@ import { tenant } from "./middleware/tenant";
 import faculty from "./routes/faculty";
 import me from "./routes/me";
 import replies from "./routes/replies";
+import reports from "./routes/reports";
 import reviews from "./routes/reviews";
 import universities from "./routes/universities";
 import votes from "./routes/votes";
@@ -29,6 +30,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/v2/reviews", reviews);
   app.route("/v2/reviews", votes);
   app.route("/v2", replies);
+  app.route("/v2/reports", reports);
   return app;
 }
 
