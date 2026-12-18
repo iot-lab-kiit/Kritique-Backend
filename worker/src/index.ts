@@ -5,6 +5,7 @@ import { requestId } from "./middleware/request-id";
 import { tenant } from "./middleware/tenant";
 import faculty from "./routes/faculty";
 import me from "./routes/me";
+import reviews from "./routes/reviews";
 import universities from "./routes/universities";
 
 // `auth` is swappable so tests can stand in for Google's signing keys.
@@ -23,6 +24,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.use("/v2/*", auth, tenant);
   app.route("/v2/me", me);
   app.route("/v2/faculty", faculty);
+  app.route("/v2/reviews", reviews);
   return app;
 }
 

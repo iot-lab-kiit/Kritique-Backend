@@ -5,11 +5,15 @@ import {
   animals,
   uniqueNamesGenerator,
 } from "unique-names-generator";
+import { z } from "zod";
 import { createDb } from "../db/client";
-import { users } from "../db/schema";
+import { reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
+import { invalidCursor, pageQuery } from "../lib/pagination";
 import { apiError } from "../middleware/error";
 import type { Account, TenantEnv } from "../middleware/tenant";
+import { validate } from "../middleware/validate";
+import { reviewPage } from "./reviews";
 
 const me = new Hono<TenantEnv>();
 
@@ -77,6 +81,18 @@ me.put("/", async (c) => {
         "FORBIDDEN",
         "This account is registered with another university.",
       );
+});
+
+// Every status, so authors can follow moderation of their own reviews.
+me.get("/reviews", validate("query", z.strictObject(pageQuery)), async (c) => {
+  const account = c.get("account");
+  if (!account) return c.json({ items: [], nextCursor: null });
+  const page = await reviewPage(c, {
+    ...c.req.valid("query"),
+    tag: "mine",
+    where: eq(reviews.userId, account.id),
+  });
+  return page ? c.json(page) : invalidCursor(c);
 });
 
 export default me;
