@@ -5,6 +5,7 @@ import { requestId } from "./middleware/request-id";
 import { tenant, termsGate } from "./middleware/tenant";
 import blocks from "./routes/blocks";
 import faculty from "./routes/faculty";
+import feedback from "./routes/feedback";
 import me from "./routes/me";
 import replies from "./routes/replies";
 import reports from "./routes/reports";
@@ -35,6 +36,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/v2", replies);
   app.route("/v2/reports", reports);
   app.route("/v2/blocks", blocks);
+  app.route("/v2/feedback", feedback);
   return app;
 }
 
