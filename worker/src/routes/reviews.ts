@@ -3,7 +3,7 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
 import { faculty, reviews, users, votes } from "../db/schema";
-import { scoped } from "../db/scope";
+import { notBlocked, scoped } from "../db/scope";
 import {
   decodeCursor,
   invalidCursor,
@@ -101,7 +101,14 @@ export async function reviewPage(
       votes,
       and(eq(votes.reviewId, reviews.id), eq(votes.userId, viewerId ?? "")),
     )
-    .where(and(scoped(reviews, c.get("university").id), options.where, after))
+    .where(
+      and(
+        scoped(reviews, c.get("university").id),
+        notBlocked(viewerId, reviews.userId),
+        options.where,
+        after,
+      ),
+    )
     .orderBy(
       ...(sort === "helpful" ? [desc(net)] : []),
       desc(reviews.createdAt),

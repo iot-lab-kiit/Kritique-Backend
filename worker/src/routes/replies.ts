@@ -3,7 +3,7 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
 import { replies, reviews, users } from "../db/schema";
-import { scoped } from "../db/scope";
+import { notBlocked, scoped } from "../db/scope";
 import {
   decodeCursor,
   invalidCursor,
@@ -115,6 +115,7 @@ routes.get(
           c.get("university").id,
           eq(replies.reviewId, reviewId),
           visibleTo(viewerId),
+          notBlocked(viewerId, replies.userId),
           key
             ? sql`(${replies.createdAt}, ${replies.id}) > (${key[0]}, ${key[1]})`
             : undefined,
@@ -174,7 +175,14 @@ async function visibleReply(c: Context<TenantEnv>, db: Db, replyId: string) {
       reviews,
       and(eq(reviews.id, replies.reviewId), eq(reviews.status, "published")),
     )
-    .where(scoped(replies, c.get("university").id, eq(replies.id, replyId)));
+    .where(
+      scoped(
+        replies,
+        c.get("university").id,
+        eq(replies.id, replyId),
+        notBlocked(viewerId, replies.userId),
+      ),
+    );
   if (!row) return undefined;
   const visible =
     row.reply.status === "published" || row.reply.userId === viewerId;
