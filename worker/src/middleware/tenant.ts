@@ -1,0 +1,58 @@
+import { and, eq } from "drizzle-orm";
+import { createMiddleware } from "hono/factory";
+import { createDb } from "../db/client";
+import { universities, universityDomains, users } from "../db/schema";
+import { apiError } from "./error";
+import type { FirebaseUser } from "./firebase-auth";
+
+export type Account = typeof users.$inferSelect;
+export type University = { id: string; slug: string };
+
+type Variables = {
+  requestId: string;
+  firebaseUser: FirebaseUser;
+  university: University;
+};
+
+export type TenantEnv = {
+  Bindings: Cloudflare.Env;
+  Variables: Variables & { account: Account | null };
+};
+
+// The university comes from the verified email's domain, never from the
+// client. The account is looked up within that university only, so an account
+// row from another university is invisible here.
+export const tenant = createMiddleware<TenantEnv>(async (c, next) => {
+  const { uid, email } = c.get("firebaseUser");
+  const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+  const [row] = await createDb(c.env.DB)
+    .select({ id: universities.id, slug: universities.slug, account: users })
+    .from(universityDomains)
+    .innerJoin(
+      universities,
+      and(
+        eq(universities.id, universityDomains.universityId),
+        eq(universities.status, "active"),
+      ),
+    )
+    .leftJoin(
+      users,
+      and(eq(users.universityId, universities.id), eq(users.firebaseUid, uid)),
+    )
+    .where(eq(universityDomains.domain, domain))
+    .limit(1);
+
+  if (!row) {
+    return apiError(
+      c,
+      403,
+      "UNIVERSITY_NOT_SUPPORTED",
+      "This university is not supported.",
+    );
+  }
+  // Everything past this point is about one signed-in user.
+  c.header("Cache-Control", "private, no-store");
+  c.set("university", { id: row.id, slug: row.slug });
+  c.set("account", row.account);
+  await next();
+});
