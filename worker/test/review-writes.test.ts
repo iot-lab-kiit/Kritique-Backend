@@ -272,3 +272,96 @@ describe("deleteReview", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("updateReview", () => {
+  const edit = (user: TestUser, id: string, body: unknown) =>
+    call(user, "patch", "/v2/reviews/{reviewId}", {
+      path: `/v2/reviews/${id}`,
+      body,
+    });
+
+  it("edits in place, keeps omitted fields, and updates the aggregates", async () => {
+    const dave = student("dave");
+    await call(dave, "put", "/v2/me");
+    await db
+      .insert(faculty)
+      .values({ id: "f-edit", universityId: "kiit", name: "Edit" });
+    const created = await create(dave, {
+      facultyId: "f-edit",
+      rating: 2,
+      feedback: "Hard grader.",
+      criteria: { grading: 1, teaching: 4 },
+      course: "Physics",
+    });
+    const { id, createdAt } = created.body as { id: string; createdAt: string };
+
+    const res = await edit(dave, id, { rating: 5, criteria: { grading: 5 } });
+    expect(res.problems).toEqual([]);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id,
+      createdAt,
+      rating: 5,
+      feedback: "Hard grader.",
+      criteria: { grading: 5, teaching: 4 },
+      course: "Physics",
+      isMine: true,
+    });
+    expect(await facultyRow("f-edit")).toMatchObject({
+      totalRatings: 1,
+      avgRating: 5,
+      gradingSum: 5,
+      teachingSum: 4,
+    });
+  });
+
+  it("re-checks edited feedback", async () => {
+    const [own] = await db
+      .select({ id: reviews.id })
+      .from(reviews)
+      .innerJoin(users, eq(users.id, reviews.userId))
+      .where(eq(users.firebaseUid, alice.uid))
+      .limit(1);
+
+    const rejected = await edit(alice, own.id, { feedback: "r a p e" });
+    expect(rejected.problems).toEqual([]);
+    expect(rejected.status).toBe(422);
+
+    await edit(alice, own.id, { feedback: "biatch of a course" });
+    const [masked] = await db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.id, own.id));
+    expect(masked.maskedFeedback).toBe("b***** of a course");
+
+    await edit(alice, own.id, { feedback: "Fine now." });
+    const [clean] = await db
+      .select()
+      .from(reviews)
+      .where(eq(reviews.id, own.id));
+    expect(clean).toMatchObject({
+      feedback: "Fine now.",
+      maskedFeedback: null,
+    });
+  });
+
+  it("refuses other users and empty edits", async () => {
+    const [own] = await db
+      .select({ id: reviews.id })
+      .from(reviews)
+      .innerJoin(users, eq(users.id, reviews.userId))
+      .where(eq(users.firebaseUid, alice.uid))
+      .limit(1);
+
+    const byOther = await edit(bob, own.id, { rating: 1 });
+    expect(byOther.problems).toEqual([]);
+    expect(byOther.status).toBe(403);
+
+    const empty = await edit(alice, own.id, {});
+    expect(empty.problems).toEqual([]);
+    expect(empty.status).toBe(400);
+
+    const missing = await edit(alice, "no-such-review", { rating: 1 });
+    expect(missing.status).toBe(404);
+  });
+});
