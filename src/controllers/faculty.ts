@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import { createResponse } from "../../response";
-import { NewRequest } from "../@types/express";
 import type { facultyQuery } from "../@types/faculty";
 import {
   ALREADY_REACTED,
@@ -16,8 +15,6 @@ import {
   USER_NOT_FOUND,
 } from "../constants/statusCode";
 import FacultyModel from "../model/faculty";
-import FacultyReactionModel from "../model/facultyReaction";
-import UserModel from "../model/user";
 
 export const getAllFaculty = async (req: Request, res: Response) => {
   try {
