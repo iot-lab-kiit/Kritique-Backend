@@ -2,7 +2,6 @@ export interface reviewQuery {
   limit?: number;
   page?: number;
   facultyId: string;
-  createdBy?: string;
   sort?: string;
 }
 
