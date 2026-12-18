@@ -2,7 +2,7 @@ import { and, desc, eq, type SQL, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
-import { reviews, users, votes } from "../db/schema";
+import { faculty, reviews, users, votes } from "../db/schema";
 import { scoped } from "../db/scope";
 import {
   decodeCursor,
@@ -10,8 +10,10 @@ import {
   pageQuery,
   toPage,
 } from "../lib/pagination";
-import type { TenantEnv } from "../middleware/tenant";
-import { validate } from "../middleware/validate";
+import { checkText } from "../lib/profanity";
+import { apiError } from "../middleware/error";
+import { accountRequired, type TenantEnv } from "../middleware/tenant";
+import { opaqueId, validate } from "../middleware/validate";
 
 type ReviewRow = typeof reviews.$inferSelect;
 
@@ -131,17 +133,70 @@ routes.get("/", validate("query", reviewListQuery), async (c) => {
   return page ? c.json(page) : invalidCursor(c);
 });
 
+// Recomputes a faculty member's aggregates from its published reviews. Run it
+// in the same batch (one transaction) as the review write, so the numbers
+// can't drift from the rows. The Bayesian score shrinks small samples toward
+// the university's mean rating with the weight of PRIOR_WEIGHT reviews.
+// ponytail: other faculty keep their Bayesian score until their next write
+// when the university mean moves; recompute in a scheduled job if that drift
+// matters.
+const PRIOR_WEIGHT = 5;
+export function refreshFacultyStats(
+  db: ReturnType<typeof createDb>,
+  universityId: string,
+  facultyId: string,
+) {
+  const published = (expression: string) =>
+    sql.raw(`(select ${expression} from reviews r
+      where r.university_id = faculty.university_id
+        and r.faculty_id = faculty.id and r.status = 'published')`);
+  const criterion = (name: string) => ({
+    sum: published(`coalesce(sum(r.${name}), 0)`),
+    count: published(`count(r.${name})`),
+  });
+  const [teaching, grading, attendance, approachability] = [
+    "teaching",
+    "grading",
+    "attendance",
+    "approachability",
+  ].map(criterion);
+  return db
+    .update(faculty)
+    .set({
+      totalRatings: published("count(*)"),
+      avgRating: published("coalesce(round(avg(r.rating), 2), 0)"),
+      bayesianRating: published(`case when count(*) = 0 then 0 else round(
+        (${PRIOR_WEIGHT} * coalesce((select avg(f.avg_rating) from faculty f
+          where f.university_id = faculty.university_id
+            and f.total_ratings > 0 and f.id <> faculty.id), avg(r.rating))
+        + sum(r.rating)) / (${PRIOR_WEIGHT} + count(*)), 4) end`),
+      teachingSum: teaching.sum,
+      teachingCount: teaching.count,
+      gradingSum: grading.sum,
+      gradingCount: grading.count,
+      attendanceSum: attendance.sum,
+      attendanceCount: attendance.count,
+      approachabilitySum: approachability.sum,
+      approachabilityCount: approachability.count,
+      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+    })
+    .where(scoped(faculty, universityId, eq(faculty.id, facultyId)));
+}
+
 // Used at the review creation boundary. A targeted conflict is atomic and
 // leaves other constraint errors visible to the central error handler.
 export async function insertReview(
   db: ReturnType<typeof createDb>,
   input: typeof reviews.$inferInsert,
 ) {
-  const [review] = await db
-    .insert(reviews)
-    .values(input)
-    .onConflictDoNothing({ target: [reviews.userId, reviews.facultyId] })
-    .returning();
+  const [[review]] = await db.batch([
+    db
+      .insert(reviews)
+      .values(input)
+      .onConflictDoNothing({ target: [reviews.userId, reviews.facultyId] })
+      .returning(),
+    refreshFacultyStats(db, input.universityId, input.facultyId),
+  ]);
 
   if (!review) {
     return {
@@ -155,5 +210,125 @@ export async function insertReview(
 
   return { status: 201 as const, review };
 }
+
+const text = z.string().trim().min(1);
+const score = z.number().int().min(1).max(5);
+export const reviewFields = {
+  rating: z.number().min(1).max(5),
+  feedback: text.max(2000),
+  criteria: z
+    .strictObject({
+      teaching: score.optional(),
+      grading: score.optional(),
+      attendance: score.optional(),
+      approachability: score.optional(),
+    })
+    .refine((value) => Object.keys(value).length > 0),
+  course: text.max(100),
+  semester: text.max(50),
+};
+
+const createSchema = z.strictObject({
+  facultyId: opaqueId,
+  ...reviewFields,
+  criteria: reviewFields.criteria.optional(),
+  course: reviewFields.course.optional(),
+  semester: reviewFields.semester.optional(),
+});
+
+export const contentRejected = <E extends { Variables: { requestId: string } }>(
+  c: Context<E>,
+  field: string,
+) =>
+  apiError(
+    c,
+    422,
+    "CONTENT_REJECTED",
+    "The text contains language that isn't allowed.",
+    { [field]: "PROHIBITED_LANGUAGE" },
+  );
+
+routes.post("/", validate("json", createSchema), async (c) => {
+  const account = c.get("account");
+  if (!account) return accountRequired(c);
+  const { facultyId, feedback, criteria, ...rest } = c.req.valid("json");
+  const university = c.get("university");
+  const db = createDb(c.env.DB);
+
+  const [target] = await db
+    .select({ id: faculty.id })
+    .from(faculty)
+    .where(scoped(faculty, university.id, eq(faculty.id, facultyId)));
+  if (!target) return apiError(c, 404, "NOT_FOUND", "Resource not found.");
+
+  const check = checkText(feedback, university.slug);
+  if (check.action === "reject") return contentRejected(c, "feedback");
+
+  // ponytail: published straight away until AI moderation (#58) queues new
+  // reviews as pending.
+  const result = await insertReview(db, {
+    id: crypto.randomUUID(),
+    universityId: university.id,
+    userId: account.id,
+    facultyId,
+    feedback,
+    maskedFeedback: check.action === "mask" ? check.masked : null,
+    ...criteria,
+    ...rest,
+    status: "published",
+  });
+  if (result.status === 409) {
+    return apiError(c, 409, result.error.code, result.error.message);
+  }
+  return c.json(toReview(result.review, account.anonName, account.id, 0), 201);
+});
+
+const reviewParam = validate("param", z.strictObject({ reviewId: opaqueId }));
+
+routes.delete("/:reviewId", reviewParam, async (c) => {
+  const account = c.get("account");
+  if (!account) return accountRequired(c);
+  const { reviewId } = c.req.valid("param");
+  const university = c.get("university");
+  const db = createDb(c.env.DB);
+
+  const [review] = await db
+    .select({
+      userId: reviews.userId,
+      facultyId: reviews.facultyId,
+      status: reviews.status,
+    })
+    .from(reviews)
+    .where(scoped(reviews, university.id, eq(reviews.id, reviewId)));
+  const isMine = review?.userId === account.id;
+  // Others' unpublished reviews look absent; published ones are visible, so
+  // say why the delete is refused.
+  if (!review || (!isMine && review.status !== "published")) {
+    return apiError(c, 404, "NOT_FOUND", "Resource not found.");
+  }
+  if (!isMine) {
+    return apiError(
+      c,
+      403,
+      "FORBIDDEN",
+      "You do not have permission to perform this action.",
+    );
+  }
+
+  // Votes, replies and reports go with it (ON DELETE CASCADE).
+  await db.batch([
+    db
+      .delete(reviews)
+      .where(
+        scoped(
+          reviews,
+          university.id,
+          and(eq(reviews.id, reviewId), eq(reviews.userId, account.id)),
+        ),
+      ),
+    refreshFacultyStats(db, university.id, review.facultyId),
+  ]);
+  return c.body(null, 204);
+});
 
 export default routes;

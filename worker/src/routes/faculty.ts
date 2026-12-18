@@ -12,11 +12,10 @@ import {
 } from "../lib/pagination";
 import { apiError } from "../middleware/error";
 import type { TenantEnv } from "../middleware/tenant";
-import { validate } from "../middleware/validate";
+import { opaqueId, validate } from "../middleware/validate";
 import { reviewListQuery, reviewPage } from "./reviews";
 
 const routes = new Hono<TenantEnv>();
-export const opaqueId = z.string().min(1).max(128);
 
 type FacultyRow = typeof faculty.$inferSelect;
 const average = (sum: number, count: number) =>

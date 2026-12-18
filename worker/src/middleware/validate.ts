@@ -1,6 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import type { Context, ValidationTargets } from "hono";
-import type { z } from "zod";
+import { z } from "zod";
 import { apiError, type WorkerEnv } from "./error";
 
 const MESSAGES: Record<keyof ValidationTargets, string> = {
@@ -79,3 +79,6 @@ export function validate<
     }
   });
 }
+
+// OpaqueId in openapi/v2.yaml; migrated rows keep Mongo ObjectIds.
+export const opaqueId = z.string().min(1).max(128);
