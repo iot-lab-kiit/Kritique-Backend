@@ -11,7 +11,11 @@ import { reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
 import { invalidCursor, pageQuery } from "../lib/pagination";
 import { apiError } from "../middleware/error";
-import type { Account, TenantEnv } from "../middleware/tenant";
+import {
+  type Account,
+  accountRequired,
+  type TenantEnv,
+} from "../middleware/tenant";
 import { validate } from "../middleware/validate";
 import { reviewPage } from "./reviews";
 
@@ -41,9 +45,7 @@ const anonName = () =>
 
 me.get("/", (c) => {
   const account = c.get("account");
-  return account
-    ? c.json(toAccount(c, account))
-    : apiError(c, 404, "NOT_FOUND", "Create the account with PUT /v2/me.");
+  return account ? c.json(toAccount(c, account)) : accountRequired(c);
 });
 
 me.put("/", async (c) => {

@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { createDb } from "../db/client";
 import { universities, universityDomains, users } from "../db/schema";
@@ -56,3 +57,7 @@ export const tenant = createMiddleware<TenantEnv>(async (c, next) => {
   c.set("account", row.account);
   await next();
 });
+
+// Writes act as a provisioned user: `if (!account) return accountRequired(c)`.
+export const accountRequired = (c: Context<TenantEnv>) =>
+  apiError(c, 404, "NOT_FOUND", "Create the account with PUT /v2/me.");
