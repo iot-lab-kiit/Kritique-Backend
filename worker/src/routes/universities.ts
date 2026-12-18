@@ -3,51 +3,26 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
 import { universities, universityDomains } from "../db/schema";
-import { apiError, type WorkerEnv } from "../middleware/error";
+import {
+  decodeCursor,
+  invalidCursor,
+  pageQuery,
+  toPage,
+} from "../lib/pagination";
+import type { WorkerEnv } from "../middleware/error";
 import { validate } from "../middleware/validate";
 
 const directory = new Hono<WorkerEnv>();
-const querySchema = z.strictObject({
-  limit: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().min(1).max(50))
-    .optional(),
-  cursor: z.string().min(1).max(512).optional(),
-});
-
-function encodeCursor(slug: string) {
-  const bytes = new TextEncoder().encode(slug);
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function decodeCursor(cursor: string) {
-  if (!/^[A-Za-z0-9_-]+$/.test(cursor)) return null;
-  try {
-    const bytes = Uint8Array.from(
-      atob(cursor.replace(/-/g, "+").replace(/_/g, "/")),
-      (char) => char.charCodeAt(0),
-    );
-    const slug = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return slug && encodeCursor(slug) === cursor ? slug : null;
-  } catch {
-    return null;
-  }
-}
+const querySchema = z.strictObject(pageQuery);
+const cursorKey = z.tuple([z.string().min(1)]);
 
 const cacheControl = "public, max-age=300";
 directory.get("/", validate("query", querySchema), async (c) => {
   const { limit = 20, cursor } = c.req.valid("query");
-  const slug = cursor ? decodeCursor(cursor) : null;
-  if (cursor && slug === null) {
-    return apiError(c, 400, "VALIDATION_FAILED", "The cursor is invalid.", {
-      cursor: "INVALID",
-    });
-  }
+  const slug = cursor
+    ? decodeCursor(cursor, "universities", cursorKey)?.[0]
+    : undefined;
+  if (cursor && !slug) return invalidCursor(c);
 
   // The response is public. Normalize request keys, and never put request
   // headers or request IDs into the cache.
@@ -81,7 +56,12 @@ directory.get("/", validate("query", querySchema), async (c) => {
     .orderBy(asc(universities.slug))
     .limit(limit + 1);
 
-  const page = rows.slice(0, limit);
+  const { items: page, nextCursor } = toPage(
+    rows,
+    limit,
+    "universities",
+    (row) => [row.slug],
+  );
   const domains = page.length
     ? await db
         .select({
@@ -103,8 +83,6 @@ directory.get("/", validate("query", querySchema), async (c) => {
       .filter((row) => row.universityId === id)
       .map((row) => row.domain),
   }));
-  const nextCursor =
-    rows.length > limit ? encodeCursor(page[page.length - 1].slug) : null;
   const response = Response.json(
     { items, nextCursor },
     {
