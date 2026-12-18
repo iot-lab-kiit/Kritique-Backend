@@ -5,6 +5,7 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
+import { apiError } from "./error";
 
 const googleKeys = createRemoteJWKSet(
   new URL(
@@ -14,41 +15,30 @@ const googleKeys = createRemoteJWKSet(
 
 export type FirebaseAuthEnv = {
   Bindings: Pick<Cloudflare.Env, "FIREBASE_PROJECT_ID">;
-  Variables: { firebaseUser: { uid: string; email: string } };
+  Variables: {
+    requestId: string;
+    firebaseUser: { uid: string; email: string };
+  };
 };
 
 export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
   return createMiddleware<FirebaseAuthEnv>(async (c, next) => {
-    const requestId =
-      c.req.header("X-Request-Id") ||
-      c.req.header("cf-ray") ||
-      crypto.randomUUID();
-    c.header("X-Request-Id", requestId);
-
     const unauthorized = () => {
       c.header("WWW-Authenticate", "Bearer");
-      return c.json(
-        {
-          error: {
-            code: "UNAUTHORIZED",
-            message: "A valid Firebase ID token is required.",
-            requestId,
-          },
-        },
+      return apiError(
+        c,
         401,
+        "UNAUTHORIZED",
+        "A valid Firebase ID token is required.",
       );
     };
 
     const unavailable = () =>
-      c.json(
-        {
-          error: {
-            code: "SERVICE_UNAVAILABLE",
-            message: "Identity verification is temporarily unavailable.",
-            requestId,
-          },
-        },
+      apiError(
+        c,
         503,
+        "SERVICE_UNAVAILABLE",
+        "Identity verification is temporarily unavailable.",
       );
 
     const token = /^Bearer ([^\s,]+)$/i.exec(
@@ -100,15 +90,11 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
     }
 
     if (email_verified !== true || typeof email !== "string" || !email) {
-      return c.json(
-        {
-          error: {
-            code: "EMAIL_NOT_VERIFIED",
-            message: "A verified email address is required.",
-            requestId,
-          },
-        },
+      return apiError(
+        c,
         403,
+        "EMAIL_NOT_VERIFIED",
+        "A verified email address is required.",
       );
     }
 

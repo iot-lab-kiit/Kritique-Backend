@@ -33,3 +33,17 @@ bun run test
 
 Vitest runs inside the Workers runtime against local D1. The authentication tests use synthetic
 signing keys and an in-process JWKS response.
+
+## Adding a route
+
+- Implement the operation as written in `../openapi/v2.yaml` (change the spec first).
+- Public operations (`security: []`) are registered in `src/index.ts` above the
+  `app.use("/v2/*", firebaseAuth)` line; everything else goes below it and can read
+  `c.get("firebaseUser")`.
+- Validate every body, query and path with `validate(target, schema)` from
+  `src/middleware/validate.ts`. It answers `400 VALIDATION_FAILED` with per-field reasons. A bare
+  `zValidator` would leak zod's error object instead.
+- Return errors with `apiError(c, status, CODE, message, fields?)` from `src/middleware/error.ts`.
+  Unexpected exceptions become `500 INTERNAL_ERROR`, and only the error's type is logged.
+- Check responses against the spec with `checkResponse(res, method, path)` from
+  `test/contract.ts`; `test/contract.test.ts` shows the pattern.

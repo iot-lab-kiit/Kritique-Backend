@@ -12,6 +12,7 @@ import {
   createFirebaseAuth,
   type FirebaseAuthEnv,
 } from "../src/middleware/firebase-auth";
+import { requestId } from "../src/middleware/request-id";
 
 const projectId = "kritique-test";
 const issuer = `https://securetoken.google.com/${projectId}`;
@@ -29,6 +30,7 @@ beforeAll(async () => {
   const jwks = createRemoteJWKSet(new URL("https://jwks.example.test/keys"), {
     [customFetch]: async () => Response.json({ keys: [key] }),
   });
+  app.use(requestId);
   app.get("/", createFirebaseAuth(jwks), (c) => c.json(c.get("firebaseUser")));
 });
 
