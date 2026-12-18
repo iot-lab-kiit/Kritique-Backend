@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
   adjectives,
@@ -15,6 +15,7 @@ import {
   type Account,
   accountRequired,
   type TenantEnv,
+  termsAcceptanceRequired,
 } from "../middleware/tenant";
 import { validate } from "../middleware/validate";
 import { reviewPage } from "./reviews";
@@ -32,7 +33,7 @@ export function toAccount(c: Context<TenantEnv>, account: Account) {
     universitySlug: c.get("university").slug,
     termsVersion: account.termsVersion,
     termsAcceptedAt: account.termsAcceptedAt,
-    termsAcceptanceRequired: account.termsVersion === null,
+    termsAcceptanceRequired: termsAcceptanceRequired(c.env, account),
   };
 }
 
@@ -84,6 +85,39 @@ me.put("/", async (c) => {
         "This account is registered with another university.",
       );
 });
+
+me.post(
+  "/terms",
+  validate(
+    "json",
+    z.strictObject({ termsVersion: z.string().trim().min(1).max(64) }),
+  ),
+  async (c) => {
+    const account = c.get("account");
+    if (!account) return accountRequired(c);
+    const { termsVersion } = c.req.valid("json");
+    const current = c.env.TERMS_VERSION;
+    if (current && termsVersion !== current) {
+      return apiError(
+        c,
+        400,
+        "VALIDATION_FAILED",
+        "Accept the current terms version.",
+        { termsVersion: "INVALID" },
+      );
+    }
+    const [updated] = await createDb(c.env.DB)
+      .update(users)
+      .set({
+        termsVersion,
+        termsAcceptedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+        updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      })
+      .where(scoped(users, c.get("university").id, eq(users.id, account.id)))
+      .returning();
+    return c.json(toAccount(c, updated));
+  },
+);
 
 // Every status, so authors can follow moderation of their own reviews.
 me.get("/reviews", validate("query", z.strictObject(pageQuery)), async (c) => {

@@ -2,7 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { notFound, onError, type WorkerEnv } from "./middleware/error";
 import { firebaseAuth } from "./middleware/firebase-auth";
 import { requestId } from "./middleware/request-id";
-import { tenant } from "./middleware/tenant";
+import { tenant, termsGate } from "./middleware/tenant";
 import blocks from "./routes/blocks";
 import faculty from "./routes/faculty";
 import me from "./routes/me";
@@ -26,6 +26,8 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   // Every other /v2 route requires a verified Firebase user from a supported
   // university. Register protected routers below these lines.
   app.use("/v2/*", auth, tenant);
+  app.use("/v2/reviews/*", termsGate);
+  app.use("/v2/replies/*", termsGate);
   app.route("/v2/me", me);
   app.route("/v2/faculty", faculty);
   app.route("/v2/reviews", reviews);
