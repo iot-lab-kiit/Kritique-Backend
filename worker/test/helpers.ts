@@ -4,7 +4,7 @@ import { createApp } from "../src/index";
 import { apiError } from "../src/middleware/error";
 import { checkResponse, type Method } from "./contract";
 
-export type TestUser = { uid: string; email: string };
+export type TestUser = { uid: string; email: string; provider?: string };
 
 // Stands in for Firebase token verification, which test/firebase-auth.test.ts
 // covers against real signatures.
@@ -15,7 +15,12 @@ const testAuth = createMiddleware(async (c, next) => {
     c.header("WWW-Authenticate", "Bearer");
     return apiError(c, 401, "UNAUTHORIZED", "A test identity is required.");
   }
-  c.set("firebaseUser", { uid, email });
+  const provider = c.req.header("X-Test-Provider") ?? "google";
+  c.set("firebaseUser", {
+    uid,
+    email,
+    ...((provider === "google" || provider === "microsoft") && { provider }),
+  });
   await next();
 });
 
@@ -40,6 +45,7 @@ export async function call(
       headers: {
         "X-Test-Uid": user.uid,
         "X-Test-Email": user.email,
+        ...(user.provider && { "X-Test-Provider": user.provider }),
         ...(options.body !== undefined && {
           "Content-Type": "application/json",
         }),

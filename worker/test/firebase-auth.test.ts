@@ -66,6 +66,21 @@ describe("Firebase ID-token middleware", () => {
     expect(await res.json()).toEqual({ uid: id, email });
   });
 
+  it.each([
+    ["google.com", { provider: "google" }],
+    ["microsoft.com", { provider: "microsoft" }],
+    ["password", {}],
+  ])(
+    "passes on the %s sign-in provider if a university can allow it",
+    async (signIn, expected) => {
+      const res = await request(
+        await signToken({ firebase: { sign_in_provider: signIn } }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ uid: id, email, ...expected });
+    },
+  );
+
   const invalidClaims: [string, JWTPayload][] = [
     ["expired JWT", { exp: 1 }],
     ["wrong audience", { aud: "other-project" }],

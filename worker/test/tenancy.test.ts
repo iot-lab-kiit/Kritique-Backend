@@ -21,6 +21,13 @@ beforeAll(async () => {
       providers: ["google"],
     },
     {
+      id: "demo-both",
+      slug: "both",
+      name: "Both University",
+      shortName: "Both",
+      providers: ["google", "microsoft"],
+    },
+    {
       id: "demo-closed",
       slug: "closed",
       name: "Closed University",
@@ -32,6 +39,7 @@ beforeAll(async () => {
   await db.insert(universityDomains).values([
     { domain: "beta.example", universityId: "demo-beta" },
     { domain: "closed.example", universityId: "demo-closed" },
+    { domain: "both.example", universityId: "demo-both" },
   ]);
   await db.insert(faculty).values([
     {
@@ -68,6 +76,25 @@ describe("university resolution", () => {
       "/v2/me",
     );
     expect(res.status).toBe(404);
+  });
+});
+
+describe("sign-in providers", () => {
+  it.each([
+    ["google", "student@kiit.ac.in", 404],
+    ["microsoft", "student@kiit.ac.in", 403],
+    ["google", "student@both.example", 404],
+    ["microsoft", "student@both.example", 404],
+    ["password", "student@both.example", 403],
+  ])("%s for %s answers %i", async (provider, email, status) => {
+    const res = await call({ uid: "uid-p", email, provider }, "get", "/v2/me");
+    expect(res.problems).toEqual([]);
+    expect(res.status).toBe(status);
+    if (status === 403) {
+      expect(res.body).toMatchObject({
+        error: { code: "PROVIDER_NOT_ALLOWED" },
+      });
+    }
   });
 });
 

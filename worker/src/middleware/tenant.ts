@@ -24,10 +24,15 @@ export type TenantEnv = {
 // client. The account is looked up within that university only, so an account
 // row from another university is invisible here.
 export const tenant = createMiddleware<TenantEnv>(async (c, next) => {
-  const { uid, email } = c.get("firebaseUser");
+  const { uid, email, provider } = c.get("firebaseUser");
   const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
   const [row] = await createDb(c.env.DB)
-    .select({ id: universities.id, slug: universities.slug, account: users })
+    .select({
+      id: universities.id,
+      slug: universities.slug,
+      providers: universities.providers,
+      account: users,
+    })
     .from(universityDomains)
     .innerJoin(
       universities,
@@ -49,6 +54,16 @@ export const tenant = createMiddleware<TenantEnv>(async (c, next) => {
       403,
       "UNIVERSITY_NOT_SUPPORTED",
       "This university is not supported.",
+    );
+  }
+  // The same email domain is only trusted through the university's own
+  // identity provider (Google Workspace or Microsoft Entra ID).
+  if (!provider || !row.providers.includes(provider)) {
+    return apiError(
+      c,
+      403,
+      "PROVIDER_NOT_ALLOWED",
+      "Sign in with your university's account provider.",
     );
   }
   // Everything past this point is about one signed-in user.
