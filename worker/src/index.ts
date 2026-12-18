@@ -3,6 +3,7 @@ import { notFound, onError, type WorkerEnv } from "./middleware/error";
 import { firebaseAuth } from "./middleware/firebase-auth";
 import { requestId } from "./middleware/request-id";
 import { tenant } from "./middleware/tenant";
+import blocks from "./routes/blocks";
 import faculty from "./routes/faculty";
 import me from "./routes/me";
 import replies from "./routes/replies";
@@ -31,6 +32,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/v2/reviews", votes);
   app.route("/v2", replies);
   app.route("/v2/reports", reports);
+  app.route("/v2/blocks", blocks);
   return app;
 }
 
