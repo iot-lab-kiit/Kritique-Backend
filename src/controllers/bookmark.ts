@@ -1,13 +1,13 @@
-import UserModel from "../model/user";
 import { Response } from "express";
 import { createResponse } from "../../response";
+import { NewRequest } from "../@types/express";
 import {
   CREATED,
   INVALID_REQUEST,
   SUCCESSFUL,
   USER_NOT_FOUND,
 } from "../constants/statusCode";
-import { NewRequest } from "../@types/express";
+import UserModel from "../model/user";
 
 /**
  * Get User bookmarks
@@ -52,7 +52,7 @@ export const addToBookmark = async (req: NewRequest, res: Response) => {
     const updated = await UserModel.findOneAndUpdate(
       { uid: req.user.uid },
       { $addToSet: { bookmark: fic } }, // prevents duplicates
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!updated) {
@@ -84,7 +84,7 @@ export const removeFromBookmark = async (req: NewRequest, res: Response) => {
     const updated = await UserModel.findOneAndUpdate(
       { uid: req.user.uid },
       { $pull: { bookmark: fic } }, // removes matching value
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!updated) {

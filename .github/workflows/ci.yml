@@ -110,18 +110,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -t kritique-backend:ci .
-      # Report-only until the existing vulnerable dependencies are upgraded (tracked issue);
-      # then flip --exit-code to 1.
-      - name: Trivy image scan (report)
+      # Blocks on fixable CRITICAL/HIGH findings in OS and npm packages. The summary is written
+      # before the step exits so a failure still shows what was found.
+      - name: Trivy image scan
         run: |
+          set -o pipefail
+          status=0
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-            image --no-progress --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
-            kritique-backend:ci | tee "$RUNNER_TEMP/trivy.txt"
+            image --no-progress --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+            kritique-backend:ci | tee "$RUNNER_TEMP/trivy.txt" || status=$?
           { echo '### Trivy (CRITICAL/HIGH, fixable)'; echo '```'; grep -E '^Total|^[a-z].*\(' "$RUNNER_TEMP/trivy.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   audit:
-    name: bun audit (report)
+    name: bun audit
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -132,11 +135,14 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # Report-only for the same reason as Trivy. New vulnerable deps are blocked by
-      # `dependency-review` below.
+      # Blocks on high or critical advisories in the installed tree, including ones published
+      # after a dependency was added (`dependency-review` only checks newly added deps).
       - run: |
-          bun audit --audit-level=high | tee "$RUNNER_TEMP/audit.txt" || true
+          set -o pipefail
+          status=0
+          bun audit --audit-level=high | tee "$RUNNER_TEMP/audit.txt" || status=$?
           { echo '### bun audit'; tail -1 "$RUNNER_TEMP/audit.txt" 2>/dev/null; grep -E 'vulnerabilities' "$RUNNER_TEMP/audit.txt" || true; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   secrets:
     name: gitleaks (new commits)

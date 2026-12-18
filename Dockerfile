@@ -1,5 +1,10 @@
 # --- Base image ---
 FROM oven/bun:1 AS base
+# Apply Debian security fixes the upstream image hasn't picked up yet; CI's Trivy gate blocks on
+# fixable CRITICAL/HIGH findings in OS packages too.
+RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /usr/src/app
 
 # --- Install dependencies ---

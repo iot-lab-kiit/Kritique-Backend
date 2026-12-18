@@ -10,12 +10,12 @@ Two required checks, both aggregator jobs: `ci-ok` (`.github/workflows/ci.yml`) 
 | `lint` | yes | `biome ci` (lint + format) on every file changed vs the base branch. |
 | `typecheck` | yes | `tsc --noEmit` over `src/`, `test/` and the root `.ts` files. |
 | `test` | yes | `bun test --coverage`. Tests run without network or DB (`test/preload.ts` supplies a throwaway Firebase key). |
-| `docker` | yes (build) | `docker build` must succeed. Trivy scans the image for fixable CRITICAL/HIGH issues and reports them in the job summary; it doesn't block yet. |
-| `audit` | report | `bun audit --audit-level=high`, summarized in the job summary. |
+| `docker` | yes | `docker build` must succeed, and Trivy fails the job on any fixable CRITICAL/HIGH finding in the image (OS or npm packages). Findings are listed in the job summary. |
+| `audit` | yes | `bun audit --audit-level=high` must find no high or critical advisory in the installed tree. Summarized in the job summary. |
 | `secrets` | yes | gitleaks (pinned, SHA-256 verified) over the commits the PR or push adds. |
 | `dependency-review` | yes | Fails a PR that adds a dependency with a known high or critical vulnerability. |
 
-`audit` and Trivy are report-only because `main` already carries 82 known vulnerabilities (7 critical, measured with `bun audit` on 2026-12-14). A tracked issue covers upgrading them. Once that lands, set Trivy's `--exit-code 1` and drop the `|| true` from `audit`. Until then, `dependency-review` stops new vulnerable dependencies from coming in.
+`audit` catches advisories published after a dependency was added; `dependency-review` catches vulnerable dependencies when a PR adds them. The Dockerfile runs `apt-get upgrade` on the `oven/bun:1` base so Debian security fixes the upstream image hasn't picked up yet don't fail Trivy. If a new advisory has no fix yet, Trivy ignores it (`--ignore-unfixed`); a fixable one must be upgraded before merging.
 
 ## `hygiene-ok`
 
