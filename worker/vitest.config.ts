@@ -12,6 +12,9 @@ export default defineConfig({
     })),
   ],
   test: {
+    // The first request in a file cold-starts the Worker bundle; with every
+    // file running in parallel that can pass the 5 s default.
+    testTimeout: 15_000,
     // obscenity ships CommonJS behind an ESM wrapper; pre-bundle it like
     // wrangler's esbuild does.
     deps: { optimizer: { ssr: { enabled: true, include: ["obscenity"] } } },

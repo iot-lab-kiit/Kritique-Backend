@@ -13,5 +13,7 @@ declare namespace Cloudflare {
     FILES: R2Bucket;
     API_RATE_LIMITER: RateLimit;
     FIREBASE_PROJECT_ID?: string;
+    REPORT_HIDE_THRESHOLD?: string;
+    TERMS_VERSION?: string;
   }
 }

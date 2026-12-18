@@ -1,20 +1,43 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { notFound, onError, type WorkerEnv } from "./middleware/error";
 import { firebaseAuth } from "./middleware/firebase-auth";
 import { requestId } from "./middleware/request-id";
+import { tenant, termsGate } from "./middleware/tenant";
+import blocks from "./routes/blocks";
+import faculty from "./routes/faculty";
+import feedback from "./routes/feedback";
+import me from "./routes/me";
+import replies from "./routes/replies";
+import reports from "./routes/reports";
+import reviews from "./routes/reviews";
 import universities from "./routes/universities";
+import votes from "./routes/votes";
 
-const app = new Hono<WorkerEnv>();
-app.use("*", requestId);
-app.onError(onError);
-app.notFound(notFound);
+// `auth` is swappable so tests can stand in for Google's signing keys.
+export function createApp(auth: MiddlewareHandler = firebaseAuth) {
+  const app = new Hono<WorkerEnv>();
+  app.use("*", requestId);
+  app.onError(onError);
+  app.notFound(notFound);
 
-// Public routes (`security: []` in openapi/v2.yaml) are registered first.
-app.get("/healthz", (c) => c.json({ status: "ok" }));
-app.route("/v2/universities", universities);
+  // Public routes (`security: []` in openapi/v2.yaml) are registered first.
+  app.get("/healthz", (c) => c.json({ status: "ok" }));
+  app.route("/v2/universities", universities);
 
-// Every other /v2 route requires a verified Firebase user. Register protected
-// routers below this line so the middleware runs before them.
-app.use("/v2/*", firebaseAuth);
+  // Every other /v2 route requires a verified Firebase user from a supported
+  // university. Register protected routers below these lines.
+  app.use("/v2/*", auth, tenant);
+  app.use("/v2/reviews/*", termsGate);
+  app.use("/v2/replies/*", termsGate);
+  app.route("/v2/me", me);
+  app.route("/v2/faculty", faculty);
+  app.route("/v2/reviews", reviews);
+  app.route("/v2/reviews", votes);
+  app.route("/v2", replies);
+  app.route("/v2/reports", reports);
+  app.route("/v2/blocks", blocks);
+  app.route("/v2/feedback", feedback);
+  return app;
+}
 
-export default app;
+export default createApp();

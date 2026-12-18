@@ -1973,6 +1973,12 @@ components:
                   code: EMAIL_NOT_VERIFIED
                   message: A verified email address is required.
                   requestId: 00000000-0000-4000-8000-000000000026
+            providerNotAllowed:
+              value:
+                error:
+                  code: PROVIDER_NOT_ALLOWED
+                  message: Sign in with your university's account provider.
+                  requestId: 00000000-0000-4000-8000-000000000026
             forbidden:
               value:
                 error:

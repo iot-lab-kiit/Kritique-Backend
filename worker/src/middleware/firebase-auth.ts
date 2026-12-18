@@ -13,13 +13,39 @@ const googleKeys = createRemoteJWKSet(
   ),
 );
 
+export type FirebaseUser = {
+  uid: string;
+  email: string;
+  name?: string;
+  picture?: string;
+  // Only sign-in providers a university can allow; others stay undefined.
+  provider?: "google" | "microsoft";
+};
+
+const PROVIDERS: Record<string, FirebaseUser["provider"]> = {
+  "google.com": "google",
+  "microsoft.com": "microsoft",
+};
+
 export type FirebaseAuthEnv = {
   Bindings: Pick<Cloudflare.Env, "FIREBASE_PROJECT_ID">;
   Variables: {
     requestId: string;
-    firebaseUser: { uid: string; email: string };
+    firebaseUser: FirebaseUser;
   };
 };
+
+function providerOf(firebase: unknown) {
+  const signIn =
+    typeof firebase === "object" && firebase !== null
+      ? (firebase as { sign_in_provider?: unknown }).sign_in_provider
+      : undefined;
+  const provider =
+    typeof signIn === "string" && Object.hasOwn(PROVIDERS, signIn)
+      ? PROVIDERS[signIn]
+      : undefined;
+  return provider ? { provider } : {};
+}
 
 export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
   return createMiddleware<FirebaseAuthEnv>(async (c, next) => {
@@ -72,7 +98,17 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
       return unavailable();
     }
 
-    const { aud, auth_time, email, email_verified, iat, sub } = payload;
+    const {
+      aud,
+      auth_time,
+      email,
+      email_verified,
+      firebase,
+      iat,
+      name,
+      picture,
+      sub,
+    } = payload;
     const now = Math.floor(Date.now() / 1000);
     if (
       aud !== projectId ||
@@ -98,7 +134,13 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
       );
     }
 
-    c.set("firebaseUser", { uid: sub, email });
+    c.set("firebaseUser", {
+      uid: sub,
+      email,
+      ...(typeof name === "string" && name && { name }),
+      ...(typeof picture === "string" && picture && { picture }),
+      ...providerOf(firebase),
+    });
     await next();
   });
 }
