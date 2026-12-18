@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { DecodedIdToken } from "firebase-admin/auth";
@@ -191,6 +199,97 @@ describe("v1 security", () => {
       expect(res.status).toBe(400);
     } finally {
       auth.mockRestore();
+    }
+  });
+
+  test("lists all reviews with only the author's anonymous name", async () => {
+    const auth = mockIdentity();
+    const populate = mock(() => query);
+    const query = {
+      limit: () => query,
+      skip: () => query,
+      select: () => query,
+      sort: () => query,
+      populate,
+      // biome-ignore lint/suspicious/noThenProperty: the controller awaits a Mongoose query.
+      then: (resolve: (value: unknown[]) => unknown) =>
+        resolve([{ feedback: "Example" }]),
+    };
+    const find = spyOn(ReviewModel, "find").mockReturnValue(
+      query as unknown as ReturnType<typeof ReviewModel.find>,
+    );
+    try {
+      const res = await fetch(`${base}/reviews`, { headers: authHeaders });
+      expect(res.status).toBe(200);
+      expect((await res.json()).status).toBe(200);
+      expect(find).toHaveBeenCalledWith({});
+      expect(populate).toHaveBeenCalledWith({
+        path: "createdBy",
+        select: "anon_name -_id",
+      });
+    } finally {
+      auth.mockRestore();
+      find.mockRestore();
+    }
+  });
+
+  test("lists a faculty's reviews with only the author's anonymous name", async () => {
+    const auth = mockIdentity();
+    const reviewDoc = new ReviewModel({
+      createdBy: ownerId,
+      createdFor: id,
+      rating: 4,
+      feedback: "Example",
+    });
+    const facultyDoc = new FacultyModel({ _id: id, name: "Demo" });
+    const populate = spyOn(facultyDoc, "populate").mockResolvedValue(
+      facultyDoc,
+    );
+    const faculty = spyOn(FacultyModel, "findById").mockResolvedValue(
+      facultyDoc,
+    );
+    const count = spyOn(ReviewModel, "countDocuments").mockResolvedValue(
+      1 as never,
+    );
+    const query = {
+      limit: () => query,
+      skip: () => query,
+      sort: () => Promise.resolve([reviewDoc]),
+    };
+    const find = spyOn(ReviewModel, "find").mockReturnValue(
+      query as unknown as ReturnType<typeof ReviewModel.find>,
+    );
+    try {
+      const res = await fetch(`${base}/reviews/${id}`, {
+        headers: authHeaders,
+      });
+      expect(res.status).toBe(200);
+      expect((await res.json()).status).toBe(200);
+      expect(populate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: "reviewList",
+          populate: { path: "createdBy", select: "anon_name -_id" },
+        }),
+      );
+    } finally {
+      for (const spy of [auth, populate, faculty, count, find]) {
+        spy.mockRestore();
+      }
+    }
+  });
+
+  test("rejects filtering reviews by author before database access", async () => {
+    const auth = mockIdentity();
+    const find = spyOn(ReviewModel, "find");
+    try {
+      const res = await fetch(`${base}/reviews?createdBy=${ownerId}`, {
+        headers: authHeaders,
+      });
+      expect(res.status).toBe(400);
+      expect(find).not.toHaveBeenCalled();
+    } finally {
+      auth.mockRestore();
+      find.mockRestore();
     }
   });
 

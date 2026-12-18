@@ -27,6 +27,10 @@ import ReviewModel from "../model/review";
 import ReviewVoteModel from "../model/reviewVote";
 import UserModel from "../model/user";
 
+// Allow-list, not deny-list: other users may only see a reviewer's anonymous name
+// (constitution 1.1/1.2). New user fields must never reach review listings by default.
+const PUBLIC_AUTHOR_FIELDS = "anon_name -_id";
+
 async function recomputeCategoryAverages(facultyId: Types.ObjectId) {
   const reviews = await ReviewModel.find({ createdFor: facultyId });
 
@@ -91,16 +95,14 @@ export const getUserHistory = async (req: NewRequest, res: Response) => {
 
 export const getAllReview = async (req: Request, res: Response) => {
   try {
-    const { limit, page, createdBy } = req.query as unknown as reviewQuery;
-    const reviews = await ReviewModel.find({
-      createdBy: createdBy ? createdBy : { $exists: true },
-    })
+    const { limit, page } = req.query as unknown as reviewQuery;
+    const reviews = await ReviewModel.find({})
       .limit(limit ? limit : 10)
       .skip(page ? page * (limit ? limit : 10) : 0)
       .select("-createdFor")
       .populate({
         path: "createdBy",
-        select: "-createdAt -updatedAt -__v -role -status",
+        select: PUBLIC_AUTHOR_FIELDS,
       })
       .sort({ createdAt: -1 })
       .select("-updatedAt -__v -status");
@@ -215,7 +217,7 @@ export const getFacultyReviewById = async (req: Request, res: Response) => {
         path: "reviewList",
         populate: {
           path: "createdBy",
-          select: "-role -updatedAt -createdAt -__v -status",
+          select: PUBLIC_AUTHOR_FIELDS,
         },
         select: "-createdFor -updatedAt -__v -status",
       });

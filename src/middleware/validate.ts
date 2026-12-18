@@ -66,9 +66,8 @@ export const facultyQuery = pagination.extend({
     .optional(),
 });
 
-export const allReviewsQuery = pagination.extend({
-  createdBy: objectId.optional(),
-});
+// No author filter: listing every review by one user would link their anonymous reviews (#83).
+export const allReviewsQuery = pagination;
 
 export const facultyReviewsQuery = pagination.extend({
   sort: z.enum(["top", "newest", "latest"]).optional(),
