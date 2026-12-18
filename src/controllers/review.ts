@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import type { SortOrder } from "mongoose";
+import type { SortOrder, Types } from "mongoose";
 import { createResponse } from "../../response";
 // import { isProfane } from "../lib/profanity";
 import type { NewRequest } from "../@types/express";
@@ -27,7 +27,7 @@ import ReviewModel from "../model/review";
 import ReviewVoteModel from "../model/reviewVote";
 import UserModel from "../model/user";
 
-async function recomputeCategoryAverages(facultyId: string) {
+async function recomputeCategoryAverages(facultyId: Types.ObjectId) {
   const reviews = await ReviewModel.find({ createdFor: facultyId });
 
   let teachingSum = 0,
@@ -133,7 +133,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     const user = await UserModel.findOne({ uid: req.user.uid });
     if (!user) return res.send(createResponse(USER_NOT_FOUND, null));
 
-    const faculty = await FacultyModel.findById(createdFor);
+    const faculty = await FacultyModel.findById(String(createdFor));
     if (!faculty) return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
     for (const reviewId of faculty.reviewList) {
@@ -163,7 +163,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     faculty.totalRatings = total + 1;
 
     const updatedFaculty = await FacultyModel.findByIdAndUpdate(
-      createdFor,
+      faculty._id,
       {
         avgRating: faculty.avgRating,
         totalRatings: faculty.totalRatings,
@@ -174,7 +174,7 @@ export const createReview = async (req: NewRequest, res: Response) => {
     if (!updatedFaculty)
       return res.send(createResponse(FACULTY_NOT_FOUND, null));
 
-    await recomputeCategoryAverages(createdFor);
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(CREATED, newReview));
   } catch (error: any) {
@@ -282,17 +282,7 @@ export const updateReview = async (req: NewRequest, res: Response) => {
     }
 
     if (feedback) review.feedback = feedback;
-    const newReview = await ReviewModel.findByIdAndUpdate(
-      id,
-      {
-        rating: review.rating,
-        teachingRating: review.teachingRating,
-        behaviourRating: review.behaviourRating,
-        marksRating: review.marksRating,
-        feedback: review.feedback,
-      },
-      { timestamps: true, runValidators: true },
-    );
+    const newReview = await review.save();
 
     const facId = review.createdFor.toString();
     const faculty = await FacultyModel.findById(facId);
@@ -315,7 +305,7 @@ export const updateReview = async (req: NewRequest, res: Response) => {
       { new: true },
     );
 
-    await recomputeCategoryAverages(facId);
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(UPDATED, newReview));
   } catch (error: any) {
@@ -369,7 +359,7 @@ export const deleteReview = async (req: NewRequest, res: Response) => {
     await ReviewVoteModel.deleteMany({ review: id });
     await ReviewModel.findByIdAndDelete(id);
 
-    await recomputeCategoryAverages(review.createdFor.toString());
+    await recomputeCategoryAverages(faculty._id);
 
     res.send(createResponse(DELETED, {}));
   } catch (error: any) {

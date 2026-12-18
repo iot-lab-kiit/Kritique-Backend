@@ -239,6 +239,55 @@ describe("v1 security", () => {
     },
   );
 
+  test("allows the owner to update a validated review and recalculate aggregates", async () => {
+    const auth = mockIdentity();
+    const reviewDoc = new ReviewModel({
+      createdBy: ownerId,
+      createdFor: id,
+      rating: 4,
+      feedback: "Example",
+    });
+    const facultyDoc = new FacultyModel({
+      _id: id,
+      name: "Demo",
+      avgRating: 4,
+      totalRatings: 1,
+    });
+    const review = spyOn(ReviewModel, "findById").mockResolvedValue(reviewDoc);
+    const save = spyOn(reviewDoc, "save").mockResolvedValue(reviewDoc);
+    const user = spyOn(UserModel, "findOne").mockReturnValue({
+      select: async () => ({ _id: ownerId }),
+    } as unknown as ReturnType<typeof UserModel.findOne>);
+    const faculty = spyOn(FacultyModel, "findById").mockResolvedValue(
+      facultyDoc,
+    );
+    const update = spyOn(FacultyModel, "findByIdAndUpdate").mockResolvedValue(
+      facultyDoc,
+    );
+    const averages = spyOn(ReviewModel, "find").mockResolvedValue([reviewDoc]);
+    try {
+      const res = await fetch(base + "/reviews/" + reviewDoc.id, {
+        method: "PUT",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: 5 }),
+      });
+      expect(res.status).toBe(200);
+      expect((await res.json()).status).toBe(203);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(reviewDoc.rating).toBe(5);
+      expect(update).toHaveBeenCalledWith(
+        id,
+        expect.objectContaining({ avgRating: 5 }),
+        { new: true },
+      );
+      expect(averages).toHaveBeenCalledWith({ createdFor: facultyDoc._id });
+    } finally {
+      for (const spy of [auth, review, save, user, faculty, update, averages]) {
+        spy.mockRestore();
+      }
+    }
+  });
+
   test("sends Helmet security headers", async () => {
     const res = await fetch(base);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
