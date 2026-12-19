@@ -24,6 +24,7 @@
     "@cloudflare/vitest-plugin": "1.12.1",
     "@cloudflare/workers-types": "5.20261214.1",
     "@types/node": "26.6.12",
+    "bson": "6.10.4",
     "drizzle-kit": "0.31.11",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
