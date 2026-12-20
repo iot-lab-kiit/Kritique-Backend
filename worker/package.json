@@ -3,14 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "bun --watch src/server.ts",
+    "build": "bun build src/server.ts src/migrate.ts --target=node --packages=external --outdir dist",
+    "start": "node dist/server.js",
+    "migrate": "bun src/migrate.ts",
+    "seed": "bun scripts/seed.ts",
+    "mock": "bunx @stoplight/prism-cli@5.16.0 mock -h 0.0.0.0 ../openapi/v2.yaml",
     "lint": "biome ci .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@hono/node-server": "2.1.13",
     "@hono/zod-validator": "0.9.1",
+    "@libsql/client": "0.18.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",
     "jose": "6.3.1",
@@ -21,13 +28,10 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@cfworker/json-schema": "4.1.9",
-    "@cloudflare/vitest-plugin": "1.12.1",
-    "@cloudflare/workers-types": "5.20261214.1",
     "@types/node": "26.6.12",
     "drizzle-kit": "0.31.11",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.175.0",
     "yaml": "2.9.1"
   }
 }

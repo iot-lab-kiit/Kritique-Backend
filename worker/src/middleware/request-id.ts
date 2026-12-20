@@ -8,9 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const requestId = createMiddleware<WorkerEnv>(async (c, next) => {
   const fromClient = c.req.header("X-Request-Id");
   const id =
-    (fromClient && UUID.test(fromClient) && fromClient) ||
-    c.req.header("cf-ray") ||
-    crypto.randomUUID();
+    (fromClient && UUID.test(fromClient) && fromClient) || crypto.randomUUID();
   c.set("requestId", id);
   await next();
   c.header("X-Request-Id", id);

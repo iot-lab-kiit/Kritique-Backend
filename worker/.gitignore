@@ -2,3 +2,7 @@
 .dev.vars
 .dev.vars.*
 .env.*
+dist/
+*.db
+*.db-*
+.env

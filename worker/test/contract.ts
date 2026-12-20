@@ -1,6 +1,6 @@
 // Checks Worker responses against openapi/v2.yaml: the status must be declared
 // for the operation, declared headers must be present, and the JSON body must
-// match the response schema. Uses @cfworker/json-schema because workerd forbids
+// match the response schema. Uses @cfworker/json-schema, which avoids
 // the code generation (eval) that most validators rely on.
 import { Validator } from "@cfworker/json-schema";
 import { parse } from "yaml";

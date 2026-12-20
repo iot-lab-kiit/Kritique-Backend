@@ -1,5 +1,3 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import {
@@ -10,6 +8,7 @@ import {
   universityDomains,
   users,
 } from "../src/db/schema";
+import { applyTestMigrations, env } from "./env";
 import { call, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
@@ -20,7 +19,7 @@ type Page = { items: { id: string }[] };
 const ids = (body: unknown) => (body as Page).items.map((item) => item.id);
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await db.insert(universities).values({
     id: "demo-beta",
     slug: "beta",

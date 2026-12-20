@@ -17,6 +17,20 @@ const querySchema = z.strictObject(pageQuery);
 const cursorKey = z.tuple([z.string().min(1)]);
 
 const cacheControl = "public, max-age=300";
+const CACHE_TTL_MS = 300_000;
+// Cursors are client-controlled, so the number of keys is bounded.
+const MAX_CACHED_PAGES = 500;
+const directoryCache = new Map<string, { body: string; expires: number }>();
+
+function directoryResponse(body: string) {
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": cacheControl,
+    },
+  });
+}
+
 directory.get("/", validate("query", querySchema), async (c) => {
   const { limit = 20, cursor } = c.req.valid("query");
   const slug = cursor
@@ -24,16 +38,12 @@ directory.get("/", validate("query", querySchema), async (c) => {
     : undefined;
   if (cursor && !slug) return invalidCursor(c);
 
-  // The response is public. Normalize request keys, and never put request
-  // headers or request IDs into the cache.
-  const cacheUrl = new URL(c.req.url);
-  cacheUrl.search = "";
-  cacheUrl.searchParams.set("limit", String(limit));
-  if (cursor) cacheUrl.searchParams.set("cursor", cursor);
-  const cacheKey = new Request(cacheUrl);
-  const cache = await caches.open("university-directory-v2");
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  // The response is public: cache it per normalized query, never with request
+  // headers or request IDs.
+  const cacheKey = `${limit}:${cursor ?? ""}`;
+  const cached = directoryCache.get(cacheKey);
+  if (cached && cached.expires > Date.now())
+    return directoryResponse(cached.body);
 
   const db = createDb(c.env.DB);
   const rows = await db
@@ -83,16 +93,10 @@ directory.get("/", validate("query", querySchema), async (c) => {
       .filter((row) => row.universityId === id)
       .map((row) => row.domain),
   }));
-  const response = Response.json(
-    { items, nextCursor },
-    {
-      headers: { "Cache-Control": cacheControl },
-    },
-  );
-  c.executionCtx.waitUntil(
-    cache.put(cacheKey, response.clone()).catch(() => {}),
-  );
-  return response;
+  const body = JSON.stringify({ items, nextCursor });
+  if (directoryCache.size >= MAX_CACHED_PAGES) directoryCache.clear();
+  directoryCache.set(cacheKey, { body, expires: Date.now() + CACHE_TTL_MS });
+  return directoryResponse(body);
 });
 
 export default directory;

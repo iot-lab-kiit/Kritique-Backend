@@ -1,5 +1,3 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   checkResponse,
@@ -7,13 +5,14 @@ import {
   concretePath,
   operations,
 } from "./contract";
+import { applyTestMigrations, fetchApp } from "./env";
 
 const origin = "https://contract.test";
 const fetchWorker = (path: string, init?: RequestInit) =>
-  exports.default.fetch(origin + path, init);
+  fetchApp(origin + path, init);
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
 });
 
 describe("contract harness", () => {

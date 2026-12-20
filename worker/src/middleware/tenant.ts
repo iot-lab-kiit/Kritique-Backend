@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { createDb } from "../db/client";
 import { universities, universityDomains, users } from "../db/schema";
+import type { Env } from "../env";
 import { apiError } from "./error";
 import type { FirebaseUser } from "./firebase-auth";
 
@@ -16,7 +17,7 @@ type Variables = {
 };
 
 export type TenantEnv = {
-  Bindings: Cloudflare.Env;
+  Bindings: Env;
   Variables: Variables & { account: Account | null };
 };
 
@@ -79,10 +80,7 @@ export const accountRequired = (c: Context<TenantEnv>) =>
 
 // With TERMS_VERSION set, accounts must have accepted exactly that version.
 // Without it, any recorded acceptance counts and writes aren't gated.
-export const termsAcceptanceRequired = (
-  env: Cloudflare.Env,
-  account: Account,
-) =>
+export const termsAcceptanceRequired = (env: Env, account: Account) =>
   env.TERMS_VERSION
     ? account.termsVersion !== env.TERMS_VERSION
     : account.termsVersion === null;

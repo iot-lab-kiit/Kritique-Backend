@@ -1,14 +1,8 @@
-import {
-  applyD1Migrations,
-  createExecutionContext,
-  waitOnExecutionContext,
-} from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { universities, universityDomains } from "../src/db/schema";
-import app from "../src/index";
+import { applyTestMigrations, env, fetchApp } from "./env";
 
 const db = createDb(env.DB);
 const base = "https://directory.test/v2/universities";
@@ -25,7 +19,7 @@ type UniversityPage = {
 };
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await db.insert(universities).values([
     {
       id: "demo-alpha",
@@ -58,11 +52,11 @@ beforeAll(async () => {
 
 describe("public university directory", () => {
   it("serves the OpenAPI page shape without authentication and contains the KIIT seed", async () => {
-    const res = await exports.default.fetch(base);
+    const res = await fetchApp(base);
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
     expect(res.headers.get("X-Request-Id")).toMatch(/^[a-f0-9-]{36}$/);
-    const result = await res.json<UniversityPage>();
+    const result = (await res.json()) as UniversityPage;
     expect(result.items.map((item) => item.slug)).toEqual([
       "alpha",
       "kiit",
@@ -85,19 +79,19 @@ describe("public university directory", () => {
   });
 
   it("follows opaque cursors without duplicates and ends with null", async () => {
-    const first = await (
-      await exports.default.fetch(`${base}?limit=1`)
-    ).json<UniversityPage>();
+    const first = (await (
+      await fetchApp(`${base}?limit=1`)
+    ).json()) as UniversityPage;
     expect(first.items.map((item) => item.slug)).toEqual(["alpha"]);
     expect(first.nextCursor).toBeTruthy();
-    const second = await (
-      await exports.default.fetch(`${base}?limit=1&cursor=${first.nextCursor}`)
-    ).json<UniversityPage>();
+    const second = (await (
+      await fetchApp(`${base}?limit=1&cursor=${first.nextCursor}`)
+    ).json()) as UniversityPage;
     expect(second.items.map((item) => item.slug)).toEqual(["kiit"]);
     expect(second.nextCursor).toBeTruthy();
-    const last = await (
-      await exports.default.fetch(`${base}?limit=1&cursor=${second.nextCursor}`)
-    ).json<UniversityPage>();
+    const last = (await (
+      await fetchApp(`${base}?limit=1&cursor=${second.nextCursor}`)
+    ).json()) as UniversityPage;
     expect(last.items.map((item) => item.slug)).toEqual(["zeta"]);
     expect(last.nextCursor).toBeNull();
   });
@@ -111,7 +105,7 @@ describe("public university directory", () => {
     "cursor=a",
   ])("returns the v2 validation envelope for %s", async (query) => {
     const id = "4b94176a-966d-4eb7-8085-d60df1eb7eb3";
-    const res = await exports.default.fetch(`${base}?${query}`, {
+    const res = await fetchApp(`${base}?${query}`, {
       headers: { "X-Request-Id": id },
     });
     expect(res.status).toBe(400);
@@ -130,25 +124,21 @@ describe("public university directory", () => {
     const url = `${base}?limit=50`;
     const firstId = "4b94176a-966d-4eb7-8085-d60df1eb7eb3";
     const secondId = "4b94176a-966d-4eb7-8085-d60df1eb7eb4";
-    const ctx = createExecutionContext();
-    const first = await app.fetch(
-      new Request(url, { headers: { "X-Request-Id": firstId } }),
-      env,
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
+    const first = await fetchApp(url, {
+      headers: { "X-Request-Id": firstId },
+    });
     expect(first.status).toBe(200);
     expect(first.headers.get("X-Request-Id")).toBe(firstId);
-    const original = await first.json<UniversityPage>();
+    const original = (await first.json()) as UniversityPage;
     await db
       .update(universities)
       .set({ name: "Changed name" })
       .where(eq(universities.id, "demo-alpha"));
-    const second = await exports.default.fetch(url, {
+    const second = await fetchApp(url, {
       headers: { "X-Request-Id": secondId },
     });
     expect(second.status).toBe(200);
     expect(second.headers.get("X-Request-Id")).toBe(secondId);
-    expect(await second.json<UniversityPage>()).toEqual(original);
+    expect(await second.json()).toEqual(original);
   });
 });
