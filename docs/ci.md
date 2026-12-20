@@ -10,7 +10,7 @@ Two required checks, both aggregator jobs: `ci-ok` (`.github/workflows/ci.yml`) 
 | `lint` | yes | `biome ci` (lint + format) on every file changed vs the base branch. |
 | `typecheck` | yes | `tsc --noEmit` over `src/`, `test/` and the root `.ts` files. |
 | `test` | yes | `bun test --coverage`. Tests run without network or DB (`test/preload.ts` supplies a throwaway Firebase key). |
-| `docker` | yes | `docker build` must succeed, and Trivy fails the job on any fixable CRITICAL/HIGH finding in the image (OS or npm packages). Findings are listed in the job summary. |
+| `docker` | yes | `docker build` must succeed, the image must boot against a throwaway MongoDB (`GET /` → 200 and still running a few seconds later), and Trivy fails the job on any fixable CRITICAL/HIGH finding in the image (OS or npm packages). Findings are listed in the job summary. |
 | `audit` | yes | `bun audit --audit-level=high` must find no high or critical advisory in the installed tree. Summarized in the job summary. |
 | `secrets` | yes | gitleaks (pinned, SHA-256 verified) over the commits the PR or push adds. |
 | `dependency-review` | yes | Fails a PR that adds a dependency with a known high or critical vulnerability. |
