@@ -19,4 +19,6 @@ COPY --from=deps /usr/src/app/node_modules ./node_modules
 COPY . .
 EXPOSE 3300
 USER bun
-ENTRYPOINT ["bun", "run", "start"]
+# Bun runs TypeScript natively. Not `bun run start`: that script uses ts-node, which hooks
+# Node's module loader and crashes on this Node-less image (#86).
+ENTRYPOINT ["bun", "index.ts"]

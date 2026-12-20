@@ -110,6 +110,34 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -t kritique-backend:ci .
+      # The image must boot, not just build (#86): start it against a throwaway MongoDB and
+      # check that `GET /` answers 200 and the container is still running a few seconds later.
+      - name: Boot check
+        run: |
+          set -euo pipefail
+          docker network create smoke >/dev/null
+          docker run -d --name smoke-mongo --network smoke \
+            mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208 >/dev/null
+          # Throwaway key: firebase-admin parses it at startup, but nothing here calls Firebase.
+          key="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)"
+          docker run -d --name smoke-app --network smoke -p 3300:3300 \
+            -e MONGO_URI=mongodb://smoke-mongo:27017/smoke \
+            -e FIREBASE_PROJECT_ID=smoke \
+            -e FIREBASE_CLIENT_EMAIL=smoke@smoke.iam.gserviceaccount.com \
+            -e FIREBASE_PRIVATE_KEY="$key" kritique-backend:ci >/dev/null
+          code=000
+          for _ in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3300/ || true)"
+            [ "$code" = 200 ] && break
+            sleep 1
+          done
+          sleep 3
+          running="$(docker inspect -f '{{.State.Running}}' smoke-app)"
+          echo "GET / -> $code, running=$running"
+          if [ "$code" != 200 ] || [ "$running" != true ]; then docker logs smoke-app; exit 1; fi
+      - name: Stop boot check containers
+        if: always()
+        run: docker rm -f smoke-app smoke-mongo >/dev/null 2>&1 || true
       # Blocks on fixable CRITICAL/HIGH findings in OS and npm packages. The summary is written
       # before the step exits so a failure still shows what was found.
       - name: Trivy image scan

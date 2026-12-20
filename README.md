@@ -56,9 +56,25 @@ process. Behind a reverse proxy, configure its trusted network so the buckets ke
 # Development (with hot reload)
 npm run dev
 
-# Production
+# Production (Node runtime, through ts-node)
 npm start
 ```
+
+### Docker
+
+The image is based on `oven/bun:1`, which has no Node.js, so it starts the server with
+`bun index.ts` (Bun runs TypeScript natively) instead of the `start` script. This is the path
+for Docker-based deploys such as Dokploy.
+
+```bash
+docker build -t kritique-backend .
+docker run --rm -p 3300:3300 --env-file .env kritique-backend
+```
+
+CI builds the image and checks that it boots against a throwaway MongoDB.
+
+The live v1 service on Render does not use this image. Its start command is configured in the
+Render dashboard. Check it there before changing the `start` script or removing `ts-node`.
 
 ---
 
