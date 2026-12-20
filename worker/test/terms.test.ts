@@ -1,8 +1,7 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { faculty, reviews, users } from "../src/db/schema";
+import { applyTestMigrations, env } from "./env";
 import { call, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
@@ -10,7 +9,7 @@ const student: TestUser = { uid: "uid-terms", email: "terms@kiit.ac.in" };
 const v2 = { env: { TERMS_VERSION: "2026-12" } };
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await db.insert(users).values({
     id: "user-other",
     universityId: "kiit",

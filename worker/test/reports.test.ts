@@ -1,5 +1,3 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
@@ -11,6 +9,7 @@ import {
   universityDomains,
   users,
 } from "../src/db/schema";
+import { applyTestMigrations, env } from "./env";
 import { call, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
@@ -22,7 +21,7 @@ const author = student("author");
 const reporters = Array.from({ length: 4 }, (_, i) => student(`rep${i}`));
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await db.insert(universities).values({
     id: "demo-beta",
     slug: "beta",

@@ -80,8 +80,10 @@ Render dashboard. Check it there before changing the `start` script or removing 
 
 ## OpenAPI v2 and Prism mock
 
-[The OpenAPI v2 contract](openapi/v2.yaml) defines the Worker API for app developers.
-Run the mock from the repository root with Bun installed. Prism serves synthetic examples without Firebase, MongoDB, or D1.
+[The OpenAPI v2 contract](openapi/v2.yaml) defines the v2 API for app developers. The v2 server
+itself lives in [`worker/`](worker/README.md) (Hono on Node, SQLite through libSQL, shipped as a
+Docker image).
+Run the mock from the repository root with Bun installed. Prism serves synthetic examples without Firebase or a database.
 
 ```sh
 bunx @stoplight/prism-cli@5.16.0 mock openapi/v2.yaml

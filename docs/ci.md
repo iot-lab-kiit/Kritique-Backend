@@ -14,8 +14,10 @@ Two required checks, both aggregator jobs: `ci-ok` (`.github/workflows/ci.yml`) 
 | `audit` | yes | `bun audit --audit-level=high` must find no high or critical advisory in the installed tree. Summarized in the job summary. |
 | `secrets` | yes | gitleaks (pinned, SHA-256 verified) over the commits the PR or push adds. |
 | `dependency-review` | yes | Fails a PR that adds a dependency with a known high or critical vulnerability. |
+| `worker` | yes | v2 API in `worker/`: `biome ci`, `tsc --noEmit` and `vitest run` (Node, one temporary SQLite database per test file). Runs when `worker/` changes. |
+| `worker-docker` | yes | Builds `worker/Dockerfile`, boots it on an empty volume (`/healthz` → 200, `/v2/universities` lists the seeded KIIT row), restarts it to prove migrations rerun cleanly, and runs Trivy as for `docker`. Runs when `worker/` changes. |
 
-`audit` catches advisories published after a dependency was added; `dependency-review` catches vulnerable dependencies when a PR adds them. The Dockerfile runs `apt-get upgrade` on the `oven/bun:1` base so Debian security fixes the upstream image hasn't picked up yet don't fail Trivy. If a new advisory has no fix yet, Trivy ignores it (`--ignore-unfixed`); a fixable one must be upgraded before merging.
+`audit` catches advisories published after a dependency was added; `dependency-review` catches vulnerable dependencies when a PR adds them. Both Dockerfiles run `apt-get upgrade` on their base image (`oven/bun:1` for v1, `node:26-slim` for v2) so Debian security fixes the upstream image hasn't picked up yet don't fail Trivy. If a new advisory has no fix yet, Trivy ignores it (`--ignore-unfixed`); a fixable one must be upgraded before merging.
 
 ## `hygiene-ok`
 

@@ -1,29 +1,56 @@
-# Kritique v2 Worker
+# Kritique v2 API
+
+Hono on Node with SQLite through libSQL, shipped as a Docker image. Dev and staging run on the
+team VPS through Dokploy; production runs on Render (#106, #35).
+
+## Local development
 
 From `worker/` with Node 26 and the repository's Bun version:
 
 ```sh
 bun install --frozen-lockfile
-bun run dev
+bun run seed     # optional: demo faculty and reviews
+bun run dev      # migrations apply on start, then the server reloads on change
 curl -i http://127.0.0.1:8787/healthz
+curl -i http://127.0.0.1:8787/v2/universities
 ```
 
-Local development uses emulated D1, KV, Queues, R2 and rate limits. Workers AI is configured for
-staging and production only. Cloudflare resource IDs in `wrangler.jsonc` are placeholders pending
-[#31](https://github.com/iot-lab-kiit/Kritique-Backend/issues/31). Set `FIREBASE_PROJECT_ID` in
-`.dev.vars` when exercising protected routes locally, or provision it per deployed environment.
-The health route does not require Firebase configuration.
+The local database is the file `kritique-dev.db` (git-ignored). Bun loads a `.env` file in
+`worker/` if present. Set `FIREBASE_PROJECT_ID` there to exercise protected routes. The health and
+university routes don't need it. `bun run mock` serves `../openapi/v2.yaml` with Prism instead of
+the real server.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `file:kritique-dev.db` (image: `file:/data/kritique.db`) | `file:` for a local SQLite file, or a remote libSQL URL |
+| `DATABASE_AUTH_TOKEN` | unset | Token for a remote libSQL database |
+| `PORT` / `HOST` | `8787` (image: `8080`) / `0.0.0.0` | Listen address |
+| `MIGRATE_ON_START` | `true` | Set `false` when the deploy runs `node dist/migrate.js` first |
+| `MIGRATIONS_DIR` | `migrations` (image: `/app/migrations`) | Folder with the SQL migrations |
+| `FIREBASE_PROJECT_ID` | unset | Required for protected routes (`503` without it) |
+| `TERMS_VERSION`, `REPORT_HIDE_THRESHOLD` | unset | Optional policy settings |
+
+Empty values count as unset. Rate limits live in process memory, so they apply per container.
+
+## Docker
+
+```sh
+docker build -t kritique-v2 .
+docker run -d -p 8080:8080 -v kritique-data:/data -e FIREBASE_PROJECT_ID=... kritique-v2
+```
+
+The image runs as the non-root `node` user, applies pending migrations on start, keeps the SQLite
+file on the `/data` volume, and has a `HEALTHCHECK` on `/healthz`. Mount `/data` on persistent
+storage (a Dokploy volume). With a remote libSQL database, set `DATABASE_URL` and
+`DATABASE_AUTH_TOKEN` and no volume is needed. CI boots the image and scans it with Trivy.
 
 ## Database and checks
 
 Define tables in `src/db/schema.ts` and run `bun run db:generate` to generate SQL and snapshots in
-`migrations/`. Apply generated migrations with `bunx wrangler d1 migrations apply DB --local`.
-The migrations create the initial schema and seed KIIT with its email domain. After applying
-them, the public university picker can call the local Worker without credentials.
-
-```sh
-curl -i http://127.0.0.1:8787/v2/universities
-```
+`migrations/`. The server applies them on start (`bun run migrate` applies them without starting
+it). The migrations create the initial schema and seed KIIT with its email domain.
 
 ```sh
 bun run lint
@@ -31,8 +58,8 @@ bun run typecheck
 bun run test
 ```
 
-Vitest runs inside the Workers runtime against local D1. The authentication tests use synthetic
-signing keys and an in-process JWKS response.
+Vitest runs on Node, with a fresh SQLite database per test file. The authentication tests use
+synthetic signing keys and an in-process JWKS response.
 
 ## Adding a route
 

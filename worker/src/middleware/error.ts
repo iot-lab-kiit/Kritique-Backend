@@ -2,9 +2,10 @@ import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { routePath } from "hono/route";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { Env } from "../env";
 
 export type WorkerEnv = {
-  Bindings: Cloudflare.Env;
+  Bindings: Env;
   Variables: { requestId: string };
 };
 
@@ -44,7 +45,7 @@ export const onError: ErrorHandler<WorkerEnv> = (error, c) => {
       "The request body could not be read.",
     );
   }
-  // Log only the error's type: D1 and Drizzle messages can carry bound user
+  // Log only the error's type: libSQL and Drizzle messages can carry bound user
   // data, which must never reach logs (constitution 4.2).
   console.error(
     JSON.stringify({

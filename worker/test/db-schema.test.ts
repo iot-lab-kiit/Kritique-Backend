@@ -1,5 +1,3 @@
-import { applyD1Migrations, type D1Migration } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -20,14 +18,7 @@ import {
   votes,
 } from "../src/db/schema";
 import { insertReview } from "../src/routes/reviews";
-
-declare global {
-  namespace Cloudflare {
-    interface Env {
-      TEST_MIGRATIONS: D1Migration[];
-    }
-  }
-}
+import { applyTestMigrations, env } from "./env";
 
 const db = createDb(env.DB);
 const primaryUniversity = "demo-kiit";
@@ -49,7 +40,7 @@ const firstReview = {
 };
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
 
   await db.insert(universities).values([
     {
@@ -101,7 +92,7 @@ beforeAll(async () => {
   await db.insert(reviews).values(firstReview);
 });
 
-describe("D1 schema", () => {
+describe("database schema", () => {
   it("creates all application tables and preserves seeded legacy IDs on migration rerun", async () => {
     const tables = await db.all<{ name: string }>(
       sql`select name from sqlite_master where type = 'table'`,
@@ -124,7 +115,7 @@ describe("D1 schema", () => {
       ]),
     );
 
-    await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+    await applyTestMigrations();
     const [review] = await db
       .select()
       .from(reviews)

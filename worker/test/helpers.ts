@@ -1,8 +1,9 @@
-import { env } from "cloudflare:workers";
 import { createMiddleware } from "hono/factory";
+import type { Env } from "../src/env";
 import { createApp } from "../src/index";
 import { apiError } from "../src/middleware/error";
 import { checkResponse, type Method } from "./contract";
+import { env } from "./env";
 
 export type TestUser = { uid: string; email: string; provider?: string };
 
@@ -35,7 +36,7 @@ export async function call(
   options: {
     path?: string;
     body?: unknown;
-    env?: Partial<Cloudflare.Env>;
+    env?: Partial<Env>;
   } = {},
 ) {
   const res = await app.request(

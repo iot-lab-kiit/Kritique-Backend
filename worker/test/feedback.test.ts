@@ -1,9 +1,9 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { feedback } from "../src/db/schema";
+import type { Env } from "../src/env";
+import { applyTestMigrations, env } from "./env";
 import { call, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
@@ -16,15 +16,12 @@ const body = {
 };
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await call(student, "put", "/v2/me");
 });
 
-const submit = (
-  user: TestUser,
-  payload: unknown,
-  extra: Partial<Cloudflare.Env> = {},
-) => call(user, "post", "/v2/feedback", { body: payload, env: extra });
+const submit = (user: TestUser, payload: unknown, extra: Partial<Env> = {}) =>
+  call(user, "post", "/v2/feedback", { body: payload, env: extra });
 
 describe("submitFeedback", () => {
   it("stores feedback for the caller's university and returns a receipt", async () => {

@@ -5,6 +5,7 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
+import type { Env } from "../env";
 import { apiError } from "./error";
 
 const googleKeys = createRemoteJWKSet(
@@ -28,7 +29,7 @@ const PROVIDERS: Record<string, FirebaseUser["provider"]> = {
 };
 
 export type FirebaseAuthEnv = {
-  Bindings: Pick<Cloudflare.Env, "FIREBASE_PROJECT_ID">;
+  Bindings: Pick<Env, "FIREBASE_PROJECT_ID">;
   Variables: {
     requestId: string;
     firebaseUser: FirebaseUser;

@@ -1,5 +1,3 @@
-import { applyD1Migrations } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
@@ -11,6 +9,7 @@ import {
   users,
   votes,
 } from "../src/db/schema";
+import { applyTestMigrations, env } from "./env";
 import { call } from "./helpers";
 
 const db = createDb(env.DB);
@@ -26,7 +25,7 @@ const at = (minute: number) =>
   `2026-01-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
 
 beforeAll(async () => {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  await applyTestMigrations();
   await db.insert(universities).values({
     id: "demo-beta",
     slug: "beta",

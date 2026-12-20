@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createDb } from "../db/client";
 import { replies, reports, reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
+import type { Env } from "../env";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -23,7 +24,7 @@ const reportSchema = z.strictObject({
 // Published content with this many distinct reports is hidden until a
 // moderator looks at it. Override per environment with REPORT_HIDE_THRESHOLD.
 export const DEFAULT_HIDE_THRESHOLD = 5;
-function hideThreshold(env: Cloudflare.Env) {
+function hideThreshold(env: Env) {
   const value = Number(env.REPORT_HIDE_THRESHOLD);
   return Number.isInteger(value) && value > 0 ? value : DEFAULT_HIDE_THRESHOLD;
 }

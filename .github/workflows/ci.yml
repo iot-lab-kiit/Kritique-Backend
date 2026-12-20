@@ -262,10 +262,53 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run "${{ matrix.check }}"
 
+  worker-docker:
+    name: v2 docker build + boot + trivy
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t kritique-v2:ci worker
+      # Boots the image on an empty volume (migrations run, KIIT is seeded), checks health and
+      # the public directory, then restarts it to prove a rerun of the migrations is a no-op.
+      - name: Boot check
+        run: |
+          set -euo pipefail
+          docker run -d --name v2 -p 8080:8080 -v v2-data:/data kritique-v2:ci >/dev/null
+          wait_ok() {
+            for _ in $(seq 1 30); do
+              [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz || true)" = 200 ] && return 0
+              sleep 1
+            done
+            docker logs v2; return 1
+          }
+          wait_ok
+          curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"kiit"'
+          docker restart v2 >/dev/null
+          wait_ok
+          curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"kiit"'
+          [ "$(docker inspect -f '{{.State.Running}}' v2)" = true ]
+          echo "v2 image boots, serves /healthz and /v2/universities, and survives a restart"
+      - name: Stop boot check container
+        if: always()
+        run: docker rm -f v2 >/dev/null 2>&1 || true
+      - name: Trivy image scan
+        run: |
+          set -o pipefail
+          status=0
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --no-progress --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+            kritique-v2:ci | tee "$RUNNER_TEMP/trivy.txt" || status=$?
+          { echo '### Trivy v2 image (CRITICAL/HIGH, fixable)'; echo '```'; grep -E '^Total|^[a-z].*\(' "$RUNNER_TEMP/trivy.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint, typecheck, test, docker, audit, secrets, dependency-review, spectral, worker]
+    needs: [changes, lint, typecheck, test, docker, audit, secrets, dependency-review, spectral, worker, worker-docker]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
