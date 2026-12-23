@@ -4,6 +4,7 @@ import { firebaseAuth } from "./middleware/firebase-auth";
 import { requestId } from "./middleware/request-id";
 import { tenant, termsGate } from "./middleware/tenant";
 import blocks from "./routes/blocks";
+import bookmarks from "./routes/bookmarks";
 import faculty from "./routes/faculty";
 import feedback from "./routes/feedback";
 import me from "./routes/me";
@@ -30,6 +31,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.use("/v2/reviews/*", termsGate);
   app.use("/v2/replies/*", termsGate);
   app.route("/v2/me", me);
+  app.route("/v2/me/bookmarks", bookmarks);
   app.route("/v2/faculty", faculty);
   app.route("/v2/reviews", reviews);
   app.route("/v2/reviews", votes);
