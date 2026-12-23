@@ -65,12 +65,12 @@ bun scripts/migrate-from-mongo.ts apply  --out ~/kritique-migration/out
 bun scripts/migrate-from-mongo.ts verify --out ~/kritique-migration/out
 ```
 
-**Staging (Dokploy on the VPS, #106).** Staging keeps SQLite as a file on the container's `/data` volume, which the script can't reach from here. Build the file locally, then put it in place:
+**Staging (Docker Compose on the VPS, #106, `docs/staging.md`).** Staging keeps SQLite as a file on the container's `/data` volume, which the script can't reach from here. Build the file locally, then put it in place:
 
 1. Run the local rehearsal above into a fresh file, for example `staging.db`, and check that `verify` passes. When the script exits, the file has no `-wal` or `-shm` companion. Copy it only in that state.
-2. In Dokploy, stop the v2 staging service.
-3. Copy the file onto the volume as `kritique.db`, owned by the image's `node` user (uid 1000). Replace any existing `kritique.db-wal` and `kritique.db-shm` files too, by deleting them.
-4. Start the service. It applies any newer migrations on start.
+2. Copy it to the VPS, into `/opt/kritique-staging/backups/` (the `backups` folder is mounted in the stack).
+3. Load it with the restore commands in `docs/staging.md` step 6, using the uncompressed file (`cp /backups/staging.db /data/kritique.db` in place of the `gunzip` line). They stop v2, replace the database, fix its owner, and start v2 again.
+4. v2 applies any newer migrations on start. Then delete `backups/staging.db`: the backup job copies that folder off-box, and the file holds personal data.
 
 **Remote libSQL.** If staging uses a remote libSQL database instead, set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` and run `bun run migrate`, `apply` and `verify` directly against it.
 

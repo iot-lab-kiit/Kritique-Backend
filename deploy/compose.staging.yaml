@@ -1,0 +1,166 @@
+# Kritique dev/staging stack (#106). Setup: docs/staging.md. On the VPS this file
+# lives at /opt/kritique-staging/compose.yaml next to .env (from staging.env.example):
+#   caddy     HTTPS (automatic Let's Encrypt) for both API domains
+#   v2        v2 API (Hono on Node, SQLite on the v2-data volume)
+#   backup    nightly SQLite backup to ./backups, optional copy to S3-compatible storage
+#   v1        v1 API (Express) for dev, with its own MongoDB
+#   mongo     MongoDB for v1 dev data (not published to the internet)
+#   deployer  redeploys v1/v2 when main changes on GitHub
+# Images build straight from the public GitHub repo, so no clone is needed.
+name: kritique-staging
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      API_STAGING_DOMAIN: ${API_STAGING_DOMAIN:?set API_STAGING_DOMAIN in .env}
+      V1_DEV_DOMAIN: ${V1_DEV_DOMAIN:?set V1_DEV_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+
+  # The v2 image runs as `node` (uid 1000). Docker may create the shared volume
+  # root-owned (the backup container mounts it too), so fix ownership first.
+  v2-volume-init:
+    image: alpine:3.22
+    command: ["chown", "1000:1000", "/data"]
+    volumes: [v2-data:/data]
+
+  v2:
+    build: https://github.com/iot-lab-kiit/Kritique-Backend.git#${GIT_REF:-main}:worker
+    restart: unless-stopped
+    depends_on:
+      v2-volume-init:
+        condition: service_completed_successfully
+    environment:
+      FIREBASE_PROJECT_ID: ${V2_FIREBASE_PROJECT_ID:?set V2_FIREBASE_PROJECT_ID in .env}
+      TERMS_VERSION: ${TERMS_VERSION:-}
+      REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+    volumes: [v2-data:/data]
+    networks: [edge]
+
+  backup:
+    image: rclone/rclone:1.71
+    restart: unless-stopped
+    depends_on:
+      v2:
+        condition: service_healthy
+    environment:
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${OFFSITE_PROVIDER:-Other}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_ACCESS_KEY:-}
+    volumes:
+      - v2-data:/data
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache sqlite >/dev/null
+        while true; do
+          f=/backups/kritique-$$(date -u +%Y%m%dT%H%M%SZ).db
+          if sqlite3 /data/kritique.db ".backup '$$f'" && gzip "$$f"; then
+            echo "backup ok $$f.gz"
+            if [ -n "$$OFFSITE_BUCKET" ]; then
+              rclone copy /backups "offsite:$$OFFSITE_BUCKET/kritique-staging" && echo "offsite copy ok"
+            fi
+          else
+            echo "backup FAILED"
+          fi
+          find /backups -name 'kritique-*.db.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+  v1:
+    build: https://github.com/iot-lab-kiit/Kritique-Backend.git#${GIT_REF:-main}
+    restart: unless-stopped
+    depends_on: [mongo]
+    environment:
+      NODE_ENV: production
+      PORT: "3300"
+      MONGO_URI: mongodb://kritique:${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}@mongo:27017/kritique?authSource=admin
+      FIREBASE_PROJECT_ID: ${V1_FIREBASE_PROJECT_ID:?set V1_FIREBASE_PROJECT_ID in .env}
+      FIREBASE_CLIENT_EMAIL: ${V1_FIREBASE_CLIENT_EMAIL:?set V1_FIREBASE_CLIENT_EMAIL in .env}
+      FIREBASE_PRIVATE_KEY: ${V1_FIREBASE_PRIVATE_KEY:?set V1_FIREBASE_PRIVATE_KEY in .env}
+      ALLOW_KIIT_ONLY: "true"
+      ACCESS_TOKEN_DISABLED: "false"
+      ENFORCE_APP_VERSION: "false"
+      CORS_ALLOWED_ORIGINS: ""
+      TRUSTED_PROXY_NETWORKS: 172.30.0.0/24
+    networks: [edge, backend]
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: kritique
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes: [mongo-data:/data/db]
+    networks: [backend]
+
+  # Checks GitHub every 5 minutes and rebuilds v1/v2 at the new main commit.
+  # It drives the host's Docker through the socket, so it is root-equivalent
+  # on the VPS; it only ever runs `docker compose` on this project.
+  deployer:
+    image: docker:28-cli
+    restart: unless-stopped
+    working_dir: ${STACK_DIR:-/opt/kritique-staging}
+    environment:
+      REPO: https://github.com/iot-lab-kiit/Kritique-Backend.git
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${STACK_DIR:-/opt/kritique-staging}:${STACK_DIR:-/opt/kritique-staging}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache git >/dev/null
+        last=$$(cat .deployed 2>/dev/null || true)
+        while true; do
+          sha=$$(git ls-remote "$$REPO" refs/heads/main | cut -f1)
+          if [ -n "$$sha" ] && [ "$$sha" != "$$last" ]; then
+            echo "$$(date -u +%FT%TZ) deploying $$sha"
+            if GIT_REF=$$sha docker compose up -d --build v2 v1 backup; then
+              last=$$sha; echo "$$sha" > .deployed
+              docker image prune -f >/dev/null
+              echo "$$(date -u +%FT%TZ) deployed $$sha"
+            else
+              echo "$$(date -u +%FT%TZ) deploy of $$sha FAILED, still running the previous build"
+            fi
+          fi
+          sleep 300
+        done
+
+configs:
+  caddyfile:
+    content: |
+      {
+        email {$$ACME_EMAIL}
+      }
+      {$$API_STAGING_DOMAIN} {
+        reverse_proxy v2:8080
+      }
+      {$$V1_DEV_DOMAIN} {
+        reverse_proxy v1:3300
+      }
+
+volumes:
+  caddy-data:
+  caddy-config:
+  v2-data:
+  mongo-data:
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  backend:

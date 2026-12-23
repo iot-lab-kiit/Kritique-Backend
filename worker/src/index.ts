@@ -1,5 +1,10 @@
 import { Hono, type MiddlewareHandler } from "hono";
-import { notFound, onError, type WorkerEnv } from "./middleware/error";
+import {
+  apiError,
+  notFound,
+  onError,
+  type WorkerEnv,
+} from "./middleware/error";
 import { firebaseAuth } from "./middleware/firebase-auth";
 import { requestId } from "./middleware/request-id";
 import { tenant, termsGate } from "./middleware/tenant";
@@ -22,6 +27,19 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
 
   // Public routes (`security: []` in openapi/v2.yaml) are registered first.
   app.get("/healthz", (c) => c.json({ status: "ok" }));
+  app.get("/readyz", async (c) => {
+    try {
+      await c.env.DB.execute("select 1");
+      return c.json({ status: "ok" });
+    } catch {
+      return apiError(
+        c,
+        503,
+        "SERVICE_UNAVAILABLE",
+        "The database is unavailable.",
+      );
+    }
+  });
   app.route("/v2/universities", universities);
 
   // Every other /v2 route requires a verified Firebase user from a supported
