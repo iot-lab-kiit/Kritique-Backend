@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createDb } from "../db/client";
 import { reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
+import { deleteAccount } from "../lib/delete-account";
 import { invalidCursor, pageQuery } from "../lib/pagination";
 import { apiError } from "../middleware/error";
 import {
@@ -84,6 +85,13 @@ me.put("/", async (c) => {
         "FORBIDDEN",
         "This account is registered with another university.",
       );
+});
+
+// Succeeds when there is no account, so a retried request is safe.
+me.delete("/", async (c) => {
+  const account = c.get("account");
+  if (account) await deleteAccount(createDb(c.env.DB), account.id);
+  return c.body(null, 204);
 });
 
 me.post(

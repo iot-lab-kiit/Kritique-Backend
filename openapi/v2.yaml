@@ -263,8 +263,8 @@ paths:
       summary: Delete the caller’s account
       description: >-
         Deletes the account associated with the authenticated identity.
-        Associated content is deleted or anonymized according to the account
-        deletion policy.
+        Reviews are kept without an author, each under its own "Deleted
+        student" placeholder. All other content of the account is deleted.
       parameters:
         - $ref: '#/components/parameters/AppVersion'
         - $ref: '#/components/parameters/Platform'
