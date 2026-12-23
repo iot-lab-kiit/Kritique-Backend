@@ -2,6 +2,7 @@ import { and, desc, eq, type SQL, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
+import { FACULTY_STATS } from "../db/faculty-stats";
 import { faculty, reviews, users, votes } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
 import {
@@ -142,49 +143,30 @@ routes.get("/", validate("query", reviewListQuery), async (c) => {
 
 // Recomputes a faculty member's aggregates from its published reviews. Run it
 // in the same batch (one transaction) as the review write, so the numbers
-// can't drift from the rows. The Bayesian score shrinks small samples toward
-// the university's mean rating with the weight of PRIOR_WEIGHT reviews.
+// can't drift from the rows.
 // ponytail: other faculty keep their Bayesian score until their next write
 // when the university mean moves; recompute in a scheduled job if that drift
 // matters.
-const PRIOR_WEIGHT = 5;
 export function refreshFacultyStats(
   db: ReturnType<typeof createDb>,
   universityId: string,
   facultyId: string,
 ) {
-  const published = (expression: string) =>
-    sql.raw(`(select ${expression} from reviews r
-      where r.university_id = faculty.university_id
-        and r.faculty_id = faculty.id and r.status = 'published')`);
-  const criterion = (name: string) => ({
-    sum: published(`coalesce(sum(r.${name}), 0)`),
-    count: published(`count(r.${name})`),
-  });
-  const [teaching, grading, attendance, approachability] = [
-    "teaching",
-    "grading",
-    "attendance",
-    "approachability",
-  ].map(criterion);
+  const stat = (column: string) => sql.raw(FACULTY_STATS[column]);
   return db
     .update(faculty)
     .set({
-      totalRatings: published("count(*)"),
-      avgRating: published("coalesce(round(avg(r.rating), 2), 0)"),
-      bayesianRating: published(`case when count(*) = 0 then 0 else round(
-        (${PRIOR_WEIGHT} * coalesce((select avg(f.avg_rating) from faculty f
-          where f.university_id = faculty.university_id
-            and f.total_ratings > 0 and f.id <> faculty.id), avg(r.rating))
-        + sum(r.rating)) / (${PRIOR_WEIGHT} + count(*)), 4) end`),
-      teachingSum: teaching.sum,
-      teachingCount: teaching.count,
-      gradingSum: grading.sum,
-      gradingCount: grading.count,
-      attendanceSum: attendance.sum,
-      attendanceCount: attendance.count,
-      approachabilitySum: approachability.sum,
-      approachabilityCount: approachability.count,
+      totalRatings: stat("total_ratings"),
+      avgRating: stat("avg_rating"),
+      bayesianRating: stat("bayesian_rating"),
+      teachingSum: stat("teaching_sum"),
+      teachingCount: stat("teaching_count"),
+      gradingSum: stat("grading_sum"),
+      gradingCount: stat("grading_count"),
+      attendanceSum: stat("attendance_sum"),
+      attendanceCount: stat("attendance_count"),
+      approachabilitySum: stat("approachability_sum"),
+      approachabilityCount: stat("approachability_count"),
       updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
     })
     .where(scoped(faculty, universityId, eq(faculty.id, facultyId)));
