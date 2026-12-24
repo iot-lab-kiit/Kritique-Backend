@@ -5,6 +5,7 @@ import { createDb } from "../db/client";
 import { FACULTY_STATS } from "../db/faculty-stats";
 import { faculty, reviews, users, votes } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
+import { enqueueModeration } from "../lib/moderation";
 import {
   decodeCursor,
   invalidCursor,
@@ -185,6 +186,7 @@ export async function insertReview(
       .onConflictDoNothing({ target: [reviews.userId, reviews.facultyId] })
       .returning(),
     refreshFacultyStats(db, input.universityId, input.facultyId),
+    enqueueModeration(db, "review", input.id),
   ]);
 
   if (!review) {
@@ -253,8 +255,7 @@ routes.post("/", validate("json", createSchema), async (c) => {
   const check = checkText(feedback, university.slug);
   if (check.action === "reject") return contentRejected(c, "feedback");
 
-  // ponytail: published straight away until AI moderation (#58) queues new
-  // reviews as pending.
+  // Published straight away; the AI check hides it later if it flags it.
   const result = await insertReview(db, {
     id: crypto.randomUUID(),
     universityId: university.id,
@@ -340,7 +341,10 @@ routes.patch(
       };
     }
 
-    // ponytail: stays published until AI moderation (#58) re-queues edits.
+    // Keeps its status: new text is checked again, and hidden reviews stay
+    // hidden until a moderator decides.
+    const newText =
+      feedback !== undefined && feedback !== found.review.feedback;
     const [[updated], , [vote]] = await db.batch([
       db
         .update(reviews)
@@ -364,6 +368,7 @@ routes.patch(
         .select({ value: votes.value })
         .from(votes)
         .where(and(eq(votes.reviewId, reviewId), eq(votes.userId, account.id))),
+      ...(newText ? [enqueueModeration(db, "review", reviewId)] : []),
     ]);
     if (!updated) return apiError(c, 404, "NOT_FOUND", "Resource not found.");
     return c.json(

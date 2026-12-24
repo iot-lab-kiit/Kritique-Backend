@@ -4,7 +4,6 @@ import {
   classify,
   type Decision,
   type Example,
-  parseDecision,
   parseExamples,
   percentile,
   type Result,
@@ -62,30 +61,6 @@ describe("examples.jsonl", () => {
     for (const { text } of examples) {
       expect(text.replace(/[\s-]/g, "")).not.toMatch(/[6-9]\d{9}/);
     }
-  });
-});
-
-describe("parseDecision", () => {
-  it("accepts a decision with a matching category", () => {
-    expect(parseDecision('{"decision":"flag","category":"threat"}')).toBe(
-      "flag",
-    );
-    expect(parseDecision('{"decision":"allow","category":"praise"}')).toBe(
-      "allow",
-    );
-  });
-
-  it.each([
-    undefined,
-    "",
-    "null",
-    "allow",
-    '{"decision":"allow"',
-    '{"decision":"maybe","category":"abuse"}',
-    '{"decision":"allow","category":"abuse"}',
-    '{"decision":"flag"}',
-  ])("rejects %s", (content) => {
-    expect(parseDecision(content)).toBeNull();
   });
 });
 

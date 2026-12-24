@@ -33,6 +33,7 @@ the real server.
 | `MIGRATIONS_DIR` | `migrations` (image: `/app/migrations`) | Folder with the SQL migrations |
 | `FIREBASE_PROJECT_ID` | unset | Required for protected routes (`503` without it) |
 | `TERMS_VERSION`, `REPORT_HIDE_THRESHOLD` | unset | Optional policy settings |
+| `OLLAMA_URL` | unset | Ollama server for the AI check, e.g. `http://127.0.0.1:11434` (`docs/moderation-model.md`). Without it, checks wait in the queue |
 
 Empty values count as unset. Rate limits live in process memory, so they apply per container.
 

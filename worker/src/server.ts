@@ -1,7 +1,9 @@
 import { serve } from "@hono/node-server";
-import { databaseUrl, envFromProcess } from "./config";
-import { applyMigrations, openDatabase } from "./db/client";
+import { databaseUrl, envFromProcess, optional } from "./config";
+import { applyMigrations, createDb, openDatabase } from "./db/client";
 import { createApp } from "./index";
+import { runModeration } from "./jobs/moderation";
+import { ollamaModerator } from "./lib/moderation";
 
 const vars = process.env;
 const db = await openDatabase(databaseUrl(vars), vars.DATABASE_AUTH_TOKEN);
@@ -22,6 +24,18 @@ const server = serve(
       JSON.stringify({ level: "info", event: "listening", port: info.port }),
     ),
 );
+
+// Without OLLAMA_URL, checks stay queued until a server that has it starts.
+const ollamaUrl = optional(vars.OLLAMA_URL);
+if (ollamaUrl) {
+  // Longer than a check needs, because the first one also loads the model.
+  void runModeration(
+    createDb(db),
+    ollamaModerator(ollamaUrl, { timeoutMs: 300_000 }),
+  );
+} else {
+  console.log(JSON.stringify({ level: "warn", event: "moderation_off" }));
+}
 
 function shutdown() {
   server.close(() => {

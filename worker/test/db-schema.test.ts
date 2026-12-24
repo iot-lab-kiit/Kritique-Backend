@@ -106,6 +106,7 @@ describe("database schema", () => {
         "reviews",
         "votes",
         "replies",
+        "moderation_jobs",
         "reports",
         "blocks",
         "devices",

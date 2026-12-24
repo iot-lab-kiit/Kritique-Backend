@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createDb } from "../db/client";
 import { replies, reviews, users } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
+import { enqueueModeration } from "../lib/moderation";
 import {
   decodeCursor,
   invalidCursor,
@@ -146,12 +147,13 @@ routes.post("/reviews/:reviewId/replies", reviewParam, replyBody, async (c) => {
   const text = checked(c, c.req.valid("json").text);
   if (!text) return contentRejected(c, "text");
 
-  // ponytail: published straight away until AI moderation (#58) queues it.
+  // Published straight away; the AI check hides it later if it flags it.
+  const replyId = crypto.randomUUID();
   const [[reply]] = await db.batch([
     db
       .insert(replies)
       .values({
-        id: crypto.randomUUID(),
+        id: replyId,
         universityId: c.get("university").id,
         reviewId,
         userId: account.id,
@@ -160,6 +162,7 @@ routes.post("/reviews/:reviewId/replies", reviewParam, replyBody, async (c) => {
       })
       .returning(),
     refreshReplyCount(db, reviewId),
+    enqueueModeration(db, "reply", replyId),
   ]);
   return c.json(toReply(reply, account.anonName, account.id), 201);
 });
@@ -238,6 +241,9 @@ routes.patch("/replies/:replyId", replyParam, replyBody, async (c) => {
       .where(and(eq(replies.id, replyId), eq(replies.userId, account.id)))
       .returning(),
     refreshReplyCount(db, found.reply.reviewId),
+    ...(text.text !== found.reply.text
+      ? [enqueueModeration(db, "reply", replyId)]
+      : []),
   ]);
   return c.json(toReply(reply, account.anonName, account.id));
 });
