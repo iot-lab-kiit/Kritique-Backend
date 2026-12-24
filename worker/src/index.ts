@@ -17,6 +17,7 @@ import facultySuggestions, {
 } from "./routes/faculty-suggestions";
 import feedback from "./routes/feedback";
 import me from "./routes/me";
+import reactions from "./routes/reactions";
 import replies from "./routes/replies";
 import reports from "./routes/reports";
 import reviews from "./routes/reviews";
@@ -55,6 +56,7 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/v2/me", me);
   app.route("/v2/me/bookmarks", bookmarks);
   app.route("/v2/faculty", faculty);
+  app.route("/v2/faculty", reactions);
   app.route("/v2/faculty-suggestions", facultySuggestions);
   app.route("/v2/reviews", reviews);
   app.route("/v2/reviews", votes);
