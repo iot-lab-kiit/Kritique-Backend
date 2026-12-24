@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { feedback } from "../src/db/schema";
 import type { Env } from "../src/env";
+import { createRateLimits } from "../src/lib/rate-limit";
 import { applyTestMigrations, env } from "./env";
 import { call, type TestUser } from "./helpers";
 
@@ -53,7 +54,7 @@ describe("submitFeedback", () => {
 
   it("answers 429 with Retry-After when the rate limit is spent", async () => {
     const res = await submit(student, body, {
-      API_RATE_LIMITER: { limit: async () => ({ success: false }) },
+      RATE_LIMITS: createRateLimits({ userWrites: 0 }),
     });
     expect(res.problems).toEqual([]);
     expect(res.status).toBe(429);
