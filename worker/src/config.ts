@@ -3,7 +3,7 @@ import type { Env } from "./env";
 import { createMemoryRateLimiter } from "./lib/rate-limit";
 
 /** Optional settings: unset and empty values both count as not configured. */
-function optional(value: string | undefined) {
+export function optional(value: string | undefined) {
   return value?.trim() ? value.trim() : undefined;
 }
 

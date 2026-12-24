@@ -15,6 +15,13 @@
       "when": 1797619145200,
       "tag": "0001_seed_kiit",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798127397731,
+      "tag": "0002_moderation_jobs",
+      "breakpoints": true
     }
   ]
 }

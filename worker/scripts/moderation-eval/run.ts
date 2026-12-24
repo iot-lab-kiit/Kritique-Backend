@@ -1,5 +1,6 @@
 /**
- * Scores a local Ollama model on the review-moderation examples (#126). See
+ * Scores a local Ollama model on the review-moderation examples (#126), through
+ * the same code the server uses (src/lib/moderation.ts). See
  * docs/moderation-model.md.
  *
  *   bun scripts/moderation-eval/run.ts --model <tag> --split dev|test [--file <path>]
@@ -11,14 +12,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
-  ALLOW_CATEGORIES,
-  buildMessages,
   FLAG_CATEGORIES,
-  OUTPUT_SCHEMA,
-} from "./prompt";
+  isVerdict,
+  ollamaModerator,
+} from "../../src/lib/moderation";
 
 const OLLAMA = "http://127.0.0.1:11434";
-const TIMEOUT_MS = 60_000;
 const MAX_MEMORY_BYTES = 12e9;
 
 export type Decision = "allow" | "flag";
@@ -36,12 +35,6 @@ export type Result = {
   ms: number;
 };
 
-const fits = (decision: unknown, category: unknown) =>
-  (decision === "allow" &&
-    (ALLOW_CATEGORIES as readonly unknown[]).includes(category)) ||
-  (decision === "flag" &&
-    (FLAG_CATEGORIES as readonly unknown[]).includes(category));
-
 export function parseExamples(jsonl: string): Example[] {
   return jsonl
     .split(/\r?\n/)
@@ -52,52 +45,15 @@ export function parseExamples(jsonl: string): Example[] {
         typeof example.id !== "string" ||
         typeof example.text !== "string" ||
         !["dev", "test"].includes(example.split) ||
-        !fits(example.expected, example.category)
+        !isVerdict({
+          decision: example.expected,
+          category: example.category,
+        })
       ) {
         throw new Error(`Example ${index + 1} is malformed`);
       }
       return example;
     });
-}
-
-/** The model's decision, or null when its output isn't exactly as asked. */
-export function parseDecision(content: unknown): Decision | null {
-  if (typeof content !== "string") return null;
-  try {
-    const output = JSON.parse(content);
-    return fits(output?.decision, output?.category) ? output.decision : null;
-  } catch {
-    return null;
-  }
-}
-
-async function chat(model: string, review: string): Promise<unknown> {
-  const response = await fetch(`${OLLAMA}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: buildMessages(review),
-      stream: false,
-      think: false,
-      format: OUTPUT_SCHEMA,
-      keep_alive: "10m",
-      // CPU only, like the server.
-      options: {
-        temperature: 0,
-        num_thread: 8,
-        num_gpu: 0,
-        num_ctx: 4096,
-        num_predict: 64,
-      },
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new Error(`Ollama ${response.status}: ${await response.text()}`);
-  }
-  return ((await response.json()) as { message?: { content?: unknown } })
-    .message?.content;
 }
 
 export async function classify(
@@ -107,7 +63,7 @@ export async function classify(
   const start = performance.now();
   let decision: Decision | null = null;
   try {
-    decision = parseDecision(await chat(model, example.text));
+    ({ decision } = await ollamaModerator(OLLAMA, { model })(example.text));
   } catch (error) {
     console.error(`${example.id}: ${error}`);
   }

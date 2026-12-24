@@ -24,6 +24,7 @@ services:
       FIREBASE_PROJECT_ID: ${V2_FIREBASE_PROJECT_ID:?set V2_FIREBASE_PROJECT_ID in the Environment tab}
       TERMS_VERSION: ${TERMS_VERSION:-}
       REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+      OLLAMA_URL: ${OLLAMA_URL:-}
     volumes: [v2-data:/data]
 
   backup:

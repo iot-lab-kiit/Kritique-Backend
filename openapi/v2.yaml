@@ -727,7 +727,9 @@ paths:
       summary: Create a review
       description: >-
         Submits one review per faculty member per caller. The returned
-        moderation status indicates its visibility.
+        moderation status indicates its visibility. A review is published at
+        once and checked in the background; if the check flags it, its status
+        becomes `hidden`.
       parameters:
         - $ref: '#/components/parameters/AppVersion'
         - $ref: '#/components/parameters/Platform'
@@ -1298,7 +1300,10 @@ paths:
         - Replies
       operationId: createReply
       summary: Create a reply
-      description: Submits a direct reply to a review for moderation.
+      description: >-
+        Submits a direct reply to a review. A reply is published at once and
+        checked in the background; if the check flags it, its status becomes
+        `hidden`.
       parameters:
         - $ref: '#/components/parameters/AppVersion'
         - $ref: '#/components/parameters/Platform'

@@ -165,6 +165,8 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    MONGO_PASSWORD=
    TERMS_VERSION=
    REPORT_HIDE_THRESHOLD=
+   # Ollama server for the AI check (docs/moderation-model.md). Empty: checks wait
+   OLLAMA_URL=
    ```
 
 4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times, or behind Cloudflare, use the setting from the note above:

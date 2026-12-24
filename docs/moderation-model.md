@@ -42,6 +42,26 @@ One run per model on the 120 `test` examples, with the same prompt, CPU only.
 | `qwen3.5:9b` | test-075, test-103, test-105 | test-010, test-046 |
 | `qwen3.5:4b` | test-082, test-103, test-105 | test-012, test-021, test-026, test-036, test-046 |
 
+## In the API
+
+New and edited reviews and replies are published at once and queued in the `moderation_jobs` table. The server checks them one at a time in the background (`worker/src/jobs/moderation.ts`).
+
+- **Flagged:** the content becomes `hidden`. The job keeps the category for the moderation queue (#64). Editing hidden content doesn't republish it.
+- **Check failed:** the content stays published and is tried again after 1 minute, then at doubling intervals up to 1 hour. The server logs `moderation_failed`, without the text.
+- **Off:** without `OLLAMA_URL` the server logs `moderation_off`, and checks wait in the queue until it is set.
+
+Reviews imported from v1 are not queued.
+
+### Turning it on
+
+1. Run Ollama somewhere the API container can reach, with about 8 GB of memory free. One instance can serve both staging and production. Ollama has no login, so never expose its port to the internet.
+2. `ollama pull gemma4:e4b`
+3. Set `OLLAMA_URL` (e.g. `http://ollama:11434`) and redeploy the API.
+
+### Cost per 1,000 checks
+
+There is no fee per check. Scoring the `test` split through the server's own code took 113 seconds for 120 reviews and 7.4 CPU-seconds each, on the laptop below. That makes **1,000 checks about 16 minutes, or 2 CPU-core hours**. Ollama unloads the model after 10 idle minutes, which frees the memory. The next check then waits for it to load, about 15 seconds here.
+
 ## Known weaknesses
 
 - **Implied sexual remarks in Hinglish.** Every model except `gemma4:12b` missed test-103 and test-105, which use no explicit words.
@@ -88,4 +108,4 @@ grep VmHWM /proc/$(pgrep -n llama-server)/status                              # 
 Get-Process llama-server | Select-Object PeakWorkingSet64                     # Windows
 ```
 
-To change the prompt (`worker/scripts/moderation-eval/prompt.ts`), tune with `--split dev` only. Once a prompt has been adjusted to fix `test` failures, `test` no longer measures anything.
+To change the prompt (`worker/src/lib/moderation.ts`), tune with `--split dev` only. Once a prompt has been adjusted to fix `test` failures, `test` no longer measures anything.

@@ -270,6 +270,47 @@ export const replies = sqliteTable(
   ],
 );
 
+// One AI check per review or reply, holding its latest result. The text isn't
+// copied here. `run_at` is when a queued check is next due.
+export const moderationJobs = sqliteTable(
+  "moderation_jobs",
+  {
+    id: id(),
+    universityId: universityId(),
+    reviewId: text("review_id"),
+    replyId: text("reply_id"),
+    status: text("status", { enum: ["queued", "allowed", "flagged"] })
+      .notNull()
+      .default("queued"),
+    category: text("category"),
+    attempts: count("attempts"),
+    runAt: text("run_at").notNull().default(utcNow),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("moderation_jobs_review_unique").on(t.reviewId),
+    uniqueIndex("moderation_jobs_reply_unique").on(t.replyId),
+    index("moderation_jobs_due_idx").on(t.status, t.runAt),
+    foreignKey({
+      columns: [t.universityId, t.reviewId],
+      foreignColumns: [reviews.universityId, reviews.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.universityId, t.replyId],
+      foreignColumns: [replies.universityId, replies.id],
+    }).onDelete("cascade"),
+    check(
+      "moderation_jobs_target_check",
+      sql`(${t.reviewId} is null) <> (${t.replyId} is null)`,
+    ),
+    check(
+      "moderation_jobs_status_check",
+      sql`${t.status} in ('queued','allowed','flagged')`,
+    ),
+  ],
+);
+
 export const reports = sqliteTable(
   "reports",
   {
