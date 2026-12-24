@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
@@ -67,6 +67,57 @@ routes.get("/", validate("query", z.strictObject(pageQuery)), async (c) => {
     .orderBy(asc(faculty.name), asc(faculty.id))
     .limit(limit + 1);
   const page = toPage(rows, limit, "faculty", (row) => [row.name, row.id]);
+  return c.json({
+    items: page.items.map(toFaculty),
+    nextCursor: page.nextCursor,
+  });
+});
+
+const searchQuery = z.strictObject({
+  ...pageQuery,
+  q: z.string().trim().min(1).max(100),
+  department: z.string().trim().min(1).max(100).optional(),
+  // `trending` is in the contract but has no score to sort by yet (#68).
+  sort: z.enum(["rating", "reviews"]).default("rating"),
+});
+const searchKey = z.tuple([z.number(), z.string(), z.string()]);
+const literal = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+// Every word must appear in the name or department, in any order.
+// Registered before "/:facultyId", which would otherwise match "search".
+routes.get("/search", validate("query", searchQuery), async (c) => {
+  const { limit = 20, cursor, q, department, sort } = c.req.valid("query");
+  const tag = `search:${sort}`;
+  const key = cursor ? decodeCursor(cursor, tag, searchKey) : null;
+  if (cursor && !key) return invalidCursor(c);
+
+  const score =
+    sort === "reviews" ? faculty.totalRatings : faculty.bayesianRating;
+  const words = q.split(/\s+/).map((word) => {
+    const pattern = `%${literal(word)}%`;
+    return sql`(${faculty.name} like ${pattern} escape '\\' or ${faculty.department} like ${pattern} escape '\\')`;
+  });
+  const rows = await createDb(c.env.DB)
+    .select()
+    .from(faculty)
+    .where(
+      scoped(
+        faculty,
+        c.get("university").id,
+        ...words,
+        department ? eq(faculty.department, department) : undefined,
+        key
+          ? sql`(-${score}, ${faculty.name}, ${faculty.id}) > (${-key[0]}, ${key[1]}, ${key[2]})`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(score), asc(faculty.name), asc(faculty.id))
+    .limit(limit + 1);
+  const page = toPage(rows, limit, tag, (row) => [
+    sort === "reviews" ? row.totalRatings : row.bayesianRating,
+    row.name,
+    row.id,
+  ]);
   return c.json({
     items: page.items.map(toFaculty),
     nextCursor: page.nextCursor,

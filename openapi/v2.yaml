@@ -400,8 +400,9 @@ paths:
       operationId: searchFaculty
       summary: Search faculty
       description: >-
-        Searches faculty by name, department and course within the caller’s
-        university.
+        Finds faculty in the caller’s university where every word of the query
+        appears in the name or department. Course matching and the trending
+        sort are not available yet; `sort=trending` returns 400.
       parameters:
         - $ref: '#/components/parameters/SearchQuery'
         - $ref: '#/components/parameters/Department'
@@ -1795,11 +1796,12 @@ components:
     SearchQuery:
       name: q
       in: query
-      description: 'Full-text query over faculty names, departments and courses.'
+      description: 'Words to find in faculty names and departments, in any order.'
       required: true
       schema:
         type: string
         minLength: 1
+        maxLength: 100
       example: algebra
     Department:
       name: department
