@@ -6,6 +6,7 @@ import { runModeration } from "./jobs/moderation";
 import { runNotifications } from "./jobs/notify";
 import { runReputation } from "./jobs/reputation";
 import { createSummaryJob } from "./jobs/summaries";
+import { runTrending } from "./jobs/trending";
 import { createFcm, type PushSender, parseServiceAccount } from "./lib/fcm";
 import { ollamaModerator } from "./lib/moderation";
 import { ollamaSummarizer } from "./lib/summary";
@@ -71,6 +72,7 @@ void runNotifications(createDb(db), sendPush, {
 });
 
 void runReputation(createDb(db));
+void runTrending(createDb(db));
 
 function shutdown() {
   server.close(() => {

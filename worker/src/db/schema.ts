@@ -119,6 +119,8 @@ export const faculty = sqliteTable(
     approachabilitySum: count("approachability_sum"),
     approachabilityCount: count("approachability_count"),
     bayesianRating: real("bayesian_rating").notNull().default(0),
+    // Kept by src/jobs/trending.ts. Only meaningful compared with others.
+    trendingScore: real("trending_score").notNull().default(0),
     likes: count("likes"),
     dislikes: count("dislikes"),
     createdAt: createdAt(),

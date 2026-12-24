@@ -79,9 +79,13 @@ const searchQuery = z.strictObject({
   ...pageQuery,
   q: z.string().trim().min(1).max(100).optional(),
   department: z.string().trim().min(1).max(100).optional(),
-  // `trending` is in the contract but has no score to sort by yet (#68).
-  sort: z.enum(["rating", "reviews"]).default("rating"),
+  sort: z.enum(["rating", "reviews", "trending"]).default("rating"),
 });
+const sortColumn = {
+  rating: "bayesianRating",
+  reviews: "totalRatings",
+  trending: "trendingScore",
+} as const;
 const searchKey = z.tuple([z.number(), z.string(), z.string()]);
 const literal = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
@@ -92,8 +96,7 @@ routes.get("/search", validate("query", searchQuery), async (c) => {
   const { limit = 20, cursor, q, department, sort } = c.req.valid("query");
   const db = createDb(c.env.DB);
   const universityId = c.get("university").id;
-  const score =
-    sort === "reviews" ? faculty.totalRatings : faculty.bayesianRating;
+  const score = faculty[sortColumn[sort]];
 
   // Later pages keep to the kind of match the first page found.
   const exactTag = `search:${sort}`;
@@ -125,7 +128,7 @@ routes.get("/search", validate("query", searchQuery), async (c) => {
       .orderBy(desc(score), asc(faculty.name), asc(faculty.id))
       .limit(limit + 1);
     const page = toPage(rows, limit, tag, (row) => [
-      sort === "reviews" ? row.totalRatings : row.bayesianRating,
+      row[sortColumn[sort]],
       row.name,
       row.id,
     ]);
