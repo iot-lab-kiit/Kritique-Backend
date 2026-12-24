@@ -3,7 +3,9 @@ import { databaseUrl, envFromProcess, optional } from "./config";
 import { applyMigrations, createDb, openDatabase } from "./db/client";
 import { createApp } from "./index";
 import { runModeration } from "./jobs/moderation";
+import { runNotifications } from "./jobs/notify";
 import { createSummaryJob } from "./jobs/summaries";
+import { createFcm, type PushSender, parseServiceAccount } from "./lib/fcm";
 import { ollamaModerator } from "./lib/moderation";
 import { ollamaSummarizer } from "./lib/summary";
 
@@ -44,6 +46,28 @@ if (ollamaUrl) {
 } else {
   console.log(JSON.stringify({ level: "warn", event: "moderation_off" }));
 }
+
+// The API works without notifications, so a bad key doesn't stop the server.
+let sendPush: PushSender | undefined;
+let pushOff = "FCM_SERVICE_ACCOUNT_BASE64 is not set.";
+try {
+  const key = optional(vars.FCM_SERVICE_ACCOUNT_BASE64);
+  if (key) sendPush = createFcm(parseServiceAccount(key));
+} catch (error) {
+  pushOff = `FCM_SERVICE_ACCOUNT_BASE64: ${(error as Error).message}`;
+}
+if (!sendPush) {
+  console.log(
+    JSON.stringify({
+      level: "warn",
+      event: "notifications_off",
+      reason: pushOff,
+    }),
+  );
+}
+void runNotifications(createDb(db), sendPush, {
+  moderated: ollamaUrl !== undefined,
+});
 
 function shutdown() {
   server.close(() => {

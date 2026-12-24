@@ -2,7 +2,7 @@
 
 Every endpoint of the v2 API in [`worker/`](../worker/README.md). The exact request and response shapes, with examples, are in [`openapi/v2.yaml`](../openapi/v2.yaml). If the two differ, the spec is right. The old API is in [v1.md](v1.md).
 
-[Basics](#basics) · [Health](#health) · [Universities](#universities) · [Account](#account) · [Faculty](#faculty) · [Reviews](#reviews) · [Replies](#replies) · [Bookmarks](#bookmarks) · [Safety](#safety) · [Feedback](#feedback) · [Admin](#admin) · [Not built yet](#not-built-yet) · [Errors](#errors)
+[Basics](#basics) · [Health](#health) · [Universities](#universities) · [Account](#account) · [Faculty](#faculty) · [Reviews](#reviews) · [Replies](#replies) · [Bookmarks](#bookmarks) · [Notifications](#notifications) · [Safety](#safety) · [Feedback](#feedback) · [Admin](#admin) · [Errors](#errors)
 
 ## Basics
 
@@ -174,6 +174,25 @@ A reply can't be replied to.
 | `PUT /v2/me/bookmarks/{facultyId}` | Saves a teacher. No body. |
 | `DELETE /v2/me/bookmarks/{facultyId}` | Removes a saved teacher. |
 
+## Notifications
+
+| Endpoint | What it does |
+|---|---|
+| `PUT /v2/me/devices` | Registers a phone for push notifications. Body: `token` (from Firebase Cloud Messaging). `403` until the account is created. Keeps the 10 newest phones. |
+| `DELETE /v2/me/devices` | Unregisters it. Body: `token`. |
+| `GET /v2/me/notification-preferences` | Which notifications the caller gets: `replies`, `upvotes`, `bookmarks`. All are on at first. |
+| `PATCH /v2/me/notification-preferences` | Turns them on or off. Send only the ones to change. |
+
+The app should register its token after every sign-in and whenever Firebase gives it a new one, and unregister it **before** signing out. Otherwise the next person on that phone gets the previous person's notifications.
+
+| Channel | Sent when | Timing | `data` |
+|---|---|---|---|
+| `replies` | Someone replied to the caller's review | After about a minute | `type: reply`, `reviewId`, `facultyId` |
+| `upvotes` | The caller's review was upvoted | At most hourly per review | `type: upvote`, `reviewId`, `facultyId` |
+| `bookmarks` | A saved teacher has a new review | At most hourly per teacher | `type: bookmark`, `facultyId` |
+
+The app creates these Android channels, with exactly these IDs, and uses `data` to open the right screen. Several events in that time become one notification. Pushes about the caller's own review don't name the teacher or quote the reply, because others can see a lock screen. Nobody is notified about people they blocked, or about content that is hidden or deleted by then.
+
 ## Safety
 
 | Endpoint | What it does |
@@ -200,15 +219,6 @@ Only for accounts with the `admin` role, and only for their own university. Othe
 | `GET /v2/admin/faculty-suggestions` | Suggested teachers, oldest first. `status`: `pending` (default), `approved` or `rejected`. Paged. |
 | `POST /v2/admin/faculty-suggestions/{suggestionId}/approve` | Adds the teacher. Body: `name` or `department` to correct them, or `{}`. |
 | `POST /v2/admin/faculty-suggestions/{suggestionId}/reject` | Closes the suggestion without adding anyone. |
-
-## Not built yet
-
-These are in the spec, so the mock server answers them, but the real server returns `404`.
-
-| Endpoint | What it will do | Issue |
-|---|---|---|
-| `PUT /v2/me/devices` | Registers a phone for push notifications. Body: `token`. | #60 |
-| `DELETE /v2/me/devices` | Unregisters it. Body: `token`. | #60 |
 
 ## Errors
 

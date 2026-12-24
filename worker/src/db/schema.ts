@@ -79,6 +79,15 @@ export const users = sqliteTable(
       .default("user"),
     termsVersion: text("terms_version"),
     termsAcceptedAt: text("terms_accepted_at"),
+    notifyReplies: integer("notify_replies", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    notifyUpvotes: integer("notify_upvotes", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    notifyBookmarks: integer("notify_bookmarks", { mode: "boolean" })
+      .notNull()
+      .default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -491,6 +500,32 @@ export const devices = sqliteTable(
       columns: [t.universityId, t.userId],
       foreignColumns: [users.universityId, users.id],
     }).onDelete("cascade"),
+  ],
+);
+
+// Push notifications waiting to be sent (src/jobs/notify.ts). One row per
+// recipient, type and target, so activity in the meantime joins it. The target
+// is the recipient's review (`reply`, `upvote`) or a saved teacher (`bookmark`).
+// `created_at` is when the first activity happened.
+export const notificationJobs = sqliteTable(
+  "notification_jobs",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type", { enum: ["reply", "upvote", "bookmark"] }).notNull(),
+    targetId: text("target_id").notNull(),
+    attempts: count("attempts"),
+    runAt: text("run_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.type, t.targetId] }),
+    index("notification_jobs_run_at_idx").on(t.runAt),
+    check(
+      "notification_jobs_type_check",
+      sql`${t.type} in ('reply','upvote','bookmark')`,
+    ),
   ],
 );
 

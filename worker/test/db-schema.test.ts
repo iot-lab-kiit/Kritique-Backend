@@ -110,6 +110,7 @@ describe("database schema", () => {
         "reports",
         "blocks",
         "devices",
+        "notification_jobs",
         "feedback",
         "bookmarks",
         "faculty_reactions",

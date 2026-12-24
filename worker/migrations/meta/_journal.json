@@ -43,6 +43,13 @@
       "when": 1798141467185,
       "tag": "0005_four_star_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798143822877,
+      "tag": "0006_push_notifications",
+      "breakpoints": true
     }
   ]
 }

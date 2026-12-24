@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createDb } from "../db/client";
 import { reviews, votes } from "../db/schema";
 import { scoped } from "../db/scope";
+import { enqueueUpvoteNotification } from "../lib/notifications";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -94,7 +95,8 @@ routes.put(
       );
     }
 
-    const [, [counts]] = await db.batch([
+    const [, , [counts]] = await db.batch([
+      enqueueUpvoteNotification(db, reviewId, account.id, value),
       db
         .insert(votes)
         .values({

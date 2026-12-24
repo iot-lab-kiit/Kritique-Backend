@@ -28,7 +28,7 @@ tags:
   - name: Bookmarks
     description: The caller’s saved faculty.
   - name: Devices
-    description: Device registration for push notifications.
+    description: Device registration and preferences for push notifications.
   - name: Faculty
     description: 'Faculty directory, search and reactions.'
   - name: Feedback
@@ -2021,7 +2021,8 @@ paths:
       summary: Register a device token
       description: >-
         Idempotently associates the FCM token with the caller for push
-        notifications.
+        notifications. A token registered by someone else moves to the caller.
+        The 10 most recently registered devices are kept.
       parameters:
         - $ref: '#/components/parameters/AppVersion'
         - $ref: '#/components/parameters/Platform'
@@ -2086,6 +2087,89 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/me/notification-preferences:
+    get:
+      tags:
+        - Devices
+      operationId: getNotificationPreferences
+      summary: Get notification preferences
+      description: Returns which push notifications the caller receives. All are on by default.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferences'
+              example:
+                replies: true
+                upvotes: true
+                bookmarks: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Devices
+      operationId: updateNotificationPreferences
+      summary: Update notification preferences
+      description: Changes the supplied preferences and returns all of them. They apply to every device of the caller.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferencesPatch'
+            example:
+              upvotes: false
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferences'
+              example:
+                replies: true
+                upvotes: false
+                bookmarks: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -3076,8 +3160,40 @@ components:
         token:
           type: string
           minLength: 1
+          maxLength: 4096
           writeOnly: true
           description: FCM registration token. Keep it out of URLs and logs.
+      additionalProperties: false
+    NotificationPreferences:
+      type: object
+      required:
+        - replies
+        - upvotes
+        - bookmarks
+      properties:
+        replies:
+          type: boolean
+          description: Someone replied to the caller’s review.
+        upvotes:
+          type: boolean
+          description: The caller’s review was upvoted.
+        bookmarks:
+          type: boolean
+          description: A teacher the caller saved has a new review.
+      additionalProperties: false
+    NotificationPreferencesPatch:
+      type: object
+      properties:
+        replies:
+          type: boolean
+          description: Someone replied to the caller’s review.
+        upvotes:
+          type: boolean
+          description: The caller’s review was upvoted.
+        bookmarks:
+          type: boolean
+          description: A teacher the caller saved has a new review.
+      minProperties: 1
       additionalProperties: false
     UniversityPage:
       type: object

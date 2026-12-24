@@ -5,6 +5,7 @@ import { createDb } from "../db/client";
 import { replies, reviews, users } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
 import { enqueueModeration } from "../lib/moderation";
+import { enqueueReplyNotification } from "../lib/notifications";
 import {
   decodeCursor,
   invalidCursor,
@@ -163,6 +164,7 @@ routes.post("/reviews/:reviewId/replies", reviewParam, replyBody, async (c) => {
       .returning(),
     refreshReplyCount(db, reviewId),
     enqueueModeration(db, "reply", replyId),
+    enqueueReplyNotification(db, replyId),
   ]);
   return c.json(toReply(reply, account.anonName, account.id), 201);
 });

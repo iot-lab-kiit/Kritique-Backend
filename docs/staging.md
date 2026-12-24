@@ -171,6 +171,8 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    OLLAMA_URL=
    # true: write and show AI summaries (docs/ai-summaries.md). Needs OLLAMA_URL
    AI_SUMMARIES=
+   # Secret. Service account key for push notifications (worker/README.md). Empty: none are sent
+   FCM_SERVICE_ACCOUNT_BASE64=
    ```
 
 4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times, or behind Cloudflare, use the setting from the note above:
