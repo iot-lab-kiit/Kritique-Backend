@@ -131,10 +131,16 @@ export type Report = {
   }[];
 };
 
+// avgRating is the exact mean. The database stores it rounded to 2 decimals.
 export type Expected = {
   counts: Record<string, number>;
   faculty: Record<string, { totalRatings: number; avgRating: number }>;
 };
+
+// The stored average is round(mean, 2), so it can sit up to 0.005 from the
+// mean. The epsilon absorbs float summation error: SQLite sums ratings exactly
+// while JS may land at 3.8749999999999996 for a true 3.875 (#120).
+const AVG_TOLERANCE = 0.005 + 1e-6;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -436,7 +442,7 @@ export function plan(input: Collections) {
     expected.faculty[id] = {
       totalRatings: ratings.length,
       avgRating: ratings.length
-        ? round2(ratings.reduce((a, b) => a + b, 0) / ratings.length)
+        ? ratings.reduce((a, b) => a + b, 0) / ratings.length
         : 0,
     };
   }
@@ -540,10 +546,10 @@ export function verify(
     if (!row) problems.push(`faculty ${id}: missing`);
     else if (
       row.total_ratings !== want.totalRatings ||
-      Math.abs(row.avg_rating - want.avgRating) > 0.005
+      Math.abs(row.avg_rating - want.avgRating) > AVG_TOLERANCE
     ) {
       problems.push(
-        `faculty ${id}: expected ${want.totalRatings} ratings avg ${want.avgRating}, found ${row.total_ratings} avg ${row.avg_rating}`,
+        `faculty ${id}: expected ${want.totalRatings} ratings avg ${round2(want.avgRating)}, found ${row.total_ratings} avg ${row.avg_rating}`,
       );
     }
   }
