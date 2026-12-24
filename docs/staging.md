@@ -2,7 +2,7 @@
 
 Dev and staging run on the team VPS as one Docker Compose project. Production is a separate Dokploy service on the same server (`docs/production.md`). Tracking issue: #106.
 
-There are two ways to run it. Pick one:
+Our staging runs on Dokploy. There are two ways to run the stack:
 
 - **[Deploy on Dokploy](#deploy-on-dokploy)** (`deploy/compose.dokploy.yaml`): Dokploy's Traefik does HTTPS, and Dokploy deploys and shows logs.
 - **Plain Docker Compose** (`deploy/compose.staging.yaml`, the rest of this page): Caddy does HTTPS, and a `deployer` container redeploys.
@@ -191,25 +191,36 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
 ### 3. Check
 Run the same checks as in step 5 of the plain setup: `/healthz`, `/readyz`, `/v2/universities`, `/v2/me` (401), and v1 `/faculties`. Also check that **Logs → backup** shows `backup ok`. Post the outputs and final URLs in #106.
 
-### 4. Backups off the box
-Under **Settings → S3 Destinations**, add a bucket (Cloudflare R2, Backblaze B2, AWS S3 or MinIO). Then open the service's **Volume Backups** and add a daily backup of the `v2-backups` volume to that destination. It already holds consistent SQLite snapshots, so **Turn off Container** isn't needed.
+### 4. Backups and restore
 
-### 5. Test a restore once (over SSH on the VPS)
-```sh
-V=$(docker volume ls -q | grep '_v2-data$')
-B=$(docker volume ls -q | grep '_v2-backups$')
-C=$(docker ps -aq --filter label=com.docker.compose.service=v2)
-docker run --rm -v "$B":/backups alpine ls /backups          # pick a file
-docker stop $C
-docker run --rm -v "$V":/data -v "$B":/backups alpine sh -c \
-  'rm -f /data/kritique.db-wal /data/kritique.db-shm && gunzip -c /backups/<file>.db.gz > /data/kritique.db && chown 1000:1000 /data/kritique.db'
-docker start $C
-```
+The `backup` service takes a snapshot every 6 hours and on each start, checks it for damage, and keeps it for 14 days. If none succeeds for 13 hours, the container shows as **unhealthy** in Dokploy.
 
-To load a migrated database for the #71 dry run, stop `v2` the same way. Then stream the file in with `docker run --rm -i -v "$V":/data alpine sh -c 'rm -f /data/kritique.db-wal /data/kritique.db-shm && cat > /data/kritique.db && chown 1000:1000 /data/kritique.db' < staging.db` and start `v2` again.
+Everything works from the service's terminals in Dokploy, so nobody needs SSH. In the `backup` terminal:
+
+| Task | Command |
+|---|---|
+| Back up now | `kritique-backup once` |
+| List backups | `kritique-backup list` |
+| Prepare a restore | `kritique-backup restore <name>` |
+
+To restore:
+
+1. In the `backup` terminal, run `kritique-backup once` to save the current state. Skip this if the database is too damaged to back up.
+2. Run `kritique-backup restore <name>` with a name from the list. A damaged file is refused. Nothing has changed at this point.
+3. In the `v2` terminal, run `kill 1`. The API restarts within seconds. **Logs → v2** shows `restored database is in place`.
+4. Check `/readyz` and `/v2/universities`.
+
+Anything written after that backup is lost. The replaced database stays as `/data/before-restore.db` until the next restore. Once you're sure, delete it from the `v2` terminal: `rm -f /data/before-restore.db*`.
+
+**Do this once after setup,** and again after any change to the backup service.
+
+**Off the server (optional).** Under **Settings → S3 Destinations**, add a bucket. Then open the service's **Volume Backups** and add a daily backup of the `v2-backups` volume. **Turn off Container** isn't needed.
+
+### 5. Uptime check
+Add an external monitor (UptimeRobot, for example) on `https://<API_STAGING_DOMAIN>/readyz`. It answers `503` when the server can't reach its database.
 
 ### Operations on Dokploy
-- **Deploy**: automatic on push with the GitHub provider; otherwise press **Deploy**.
+- **Deploy**: automatic on push with the GitHub provider and **Auto Deploy** on; otherwise press **Deploy**. **Deployments** lists each deploy and what started it.
 - **Roll back**: revert the change on `main` through a PR and deploy.
 - **Logs**: the **Logs** tab, per service.
 - **Secrets**: edit **Environment**, then **Deploy**.

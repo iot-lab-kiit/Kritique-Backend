@@ -36,27 +36,6 @@ services:
       DELETE_FIREBASE_USERS: "true"
       APPLE_APP_ID: ${APPLE_APP_ID:-}
     volumes: [prod-data:/data]
-    # Swaps in a database prepared by `kritique-backup restore` before the server
-    # opens it. The previous one stays as before-restore.db. Safe to interrupt:
-    # restore.db is moved last, so the next start finishes the job.
-    command:
-      - /bin/sh
-      - -c
-      - |
-        set -e
-        cd /data
-        if [ -f restore.db ]; then
-          if [ -f kritique.db ]; then
-            rm -f before-restore.db before-restore.db-wal
-            mv kritique.db before-restore.db
-          fi
-          if [ -f kritique.db-wal ]; then mv kritique.db-wal before-restore.db-wal; fi
-          rm -f kritique.db-shm
-          mv restore.db kritique.db
-          echo "restored database is in place; the previous one is before-restore.db"
-        fi
-        cd /app
-        exec node dist/server.js
 
   backup:
     build: ./backup

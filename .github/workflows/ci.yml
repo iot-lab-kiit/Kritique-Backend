@@ -291,6 +291,24 @@ jobs:
           curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"kiit"'
           [ "$(docker inspect -f '{{.State.Running}}' v2)" = true ]
           echo "v2 image boots, serves /healthz and /v2/universities, and survives a restart"
+      # Backs up, changes the data, restores, and expects the old data back.
+      - name: Backup and restore check
+        run: |
+          set -euo pipefail
+          docker build -q -t kritique-backup:ci deploy/backup
+          docker run --rm -v v2-backups:/backups alpine:3.22 chown 1000:1000 /backups
+          backup() { docker run --rm -v v2-data:/data -v v2-backups:/backups kritique-backup:ci "$@"; }
+          backup kritique-backup once
+          name=$(backup ls /backups)
+          backup sqlite3 /data/kritique.db "UPDATE universities SET slug = 'changed'"
+          curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"changed"'
+          backup kritique-backup restore "$name"
+          docker restart v2 >/dev/null
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"kiit"' && exit 0
+            sleep 1
+          done
+          docker logs v2; exit 1
       - name: Stop boot check container
         if: always()
         run: docker rm -f v2 >/dev/null 2>&1 || true

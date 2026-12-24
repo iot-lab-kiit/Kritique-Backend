@@ -31,7 +31,7 @@ ENV NODE_ENV=production \
   MIGRATIONS_DIR=/app/migrations
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY package.json ./
+COPY package.json start.sh ./
 COPY migrations ./migrations
 RUN mkdir -p /data && chown node:node /data
 USER node
@@ -39,4 +39,4 @@ VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["node", "dist/server.js"]
+CMD ["/bin/sh", "/app/start.sh"]

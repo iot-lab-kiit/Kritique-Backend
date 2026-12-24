@@ -6,16 +6,19 @@
 #   - backups go to a named volume; Dokploy's Volume Backups can copy it to S3
 # Variables come from Dokploy's Environment tab (written to .env next to this file).
 services:
-  # The v2 image runs as `node` (uid 1000). Docker may create the shared volume
-  # root-owned (the backup container mounts it too), so fix ownership first.
+  # v2 and the backup service both run as uid 1000. Docker creates volumes
+  # root-owned, so fix ownership first.
   v2-volume-init:
     image: alpine:3.22
-    command: ["chown", "1000:1000", "/data"]
-    volumes: [v2-data:/data]
+    command: ["chown", "1000:1000", "/data", "/backups"]
+    volumes:
+      - v2-data:/data
+      - v2-backups:/backups
 
   v2:
     build: ../worker
     restart: unless-stopped
+    init: true
     depends_on:
       v2-volume-init:
         condition: service_completed_successfully
@@ -34,29 +37,24 @@ services:
       APPLE_APP_ID: ${APPLE_APP_ID:-}
     volumes: [v2-data:/data]
 
+  # Same image as production. Commands: docs/staging.md, "Backups and restore".
   backup:
-    image: alpine:3.22
+    build: ./backup
     restart: unless-stopped
+    init: true
     depends_on:
       v2:
         condition: service_healthy
     volumes:
       - v2-data:/data
       - v2-backups:/backups
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        apk add --no-cache sqlite >/dev/null
-        while true; do
-          f=/backups/kritique-$$(date -u +%Y%m%dT%H%M%SZ).db
-          if sqlite3 /data/kritique.db ".backup '$$f'" && gzip "$$f"; then
-            echo "backup ok $$f.gz"
-          else
-            echo "backup FAILED"
-          fi
-          find /backups -name 'kritique-*.db.gz' -mtime +14 -delete
-          sleep 86400
-        done
+    # Unhealthy when no backup has succeeded for 13 hours (two missed runs).
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /backups/.last-ok -mmin -780 2>/dev/null)\" ]"]
+      interval: 5m
+      timeout: 5s
+      retries: 1
+      start_period: 5m
 
   v1:
     build: ..
