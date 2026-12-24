@@ -217,6 +217,17 @@ describe("account deletion", () => {
     expect((list.body as { items: unknown[] }).items).toHaveLength(1);
   });
 
+  it("leaves the blank authors out of the blocked list", async () => {
+    const stored = await db
+      .select()
+      .from(blocks)
+      .where(eq(blocks.userId, ids.stayer));
+    expect(stored.length).toBeGreaterThan(0);
+    const list = await call(stayer, "get", "/v2/blocks");
+    expect(list.problems).toEqual([]);
+    expect(list.body).toEqual({ items: [], nextCursor: null });
+  });
+
   it("lets the same student sign up again", async () => {
     expect(await join(leaver)).not.toBe(ids.leaver);
   });
