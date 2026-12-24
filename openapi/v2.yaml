@@ -408,8 +408,11 @@ paths:
       summary: Search faculty
       description: >-
         Finds faculty in the caller’s university where every word of the query
-        appears in the name or department. Course matching and the trending
-        sort are not available yet; `sort=trending` returns 400.
+        appears in the name or department. When nothing matches exactly, names
+        with small spelling mistakes are returned instead. Without `q`, returns
+        all faculty, so the whole list can be filtered and sorted. Course
+        matching and the trending sort are not available yet; `sort=trending`
+        returns 400.
       parameters:
         - $ref: '#/components/parameters/SearchQuery'
         - $ref: '#/components/parameters/Department'
@@ -2157,7 +2160,7 @@ components:
       name: q
       in: query
       description: 'Words to find in faculty names and departments, in any order.'
-      required: true
+      required: false
       schema:
         type: string
         minLength: 1

@@ -66,7 +66,7 @@ No sign-in.
 | Endpoint | What it does |
 |---|---|
 | `GET /v2/faculty` | All faculty of the university, by name. Paged. |
-| `GET /v2/faculty/search` | Search by name or department. `q` is required (up to 100 characters). Optional: `department`, `sort` (`rating` by default, or `reviews`). Paged. |
+| `GET /v2/faculty/search` | Search by name or department. All optional: `q` (up to 100 characters; without it, everyone is listed), `department`, `sort` (`rating` by default, or `reviews`). Paged. |
 | `GET /v2/faculty/{facultyId}` | One teacher: profile, average ratings and, when turned on, [`aiSummary`](ai-summaries.md). |
 | `GET /v2/faculty/{facultyId}/reactions` | Like and dislike counts, and the caller's own reaction. |
 | `PUT /v2/faculty/{facultyId}/reactions` | Likes or dislikes a teacher. Body: `type` (`like` or `dislike`). |
@@ -74,6 +74,8 @@ No sign-in.
 | `POST /v2/faculty-suggestions` | Asks the admins to add a missing teacher. Body: `name`, optional `department`. Up to 5 per caller in 24 hours. `409` if the teacher is already listed or the caller already suggested them. |
 
 `sort=trending` is in the spec but answers `400` until #68 is built.
+
+Search first looks for the words exactly as typed. If nobody matches, it allows small spelling mistakes ("vikash hasija" finds Vikas Hassija).
 
 ## Reviews
 

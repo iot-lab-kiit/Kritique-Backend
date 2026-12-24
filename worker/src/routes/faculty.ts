@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
@@ -10,6 +10,7 @@ import {
   pageQuery,
   toPage,
 } from "../lib/pagination";
+import { misspelledMatcher } from "../lib/spelling";
 import { readSummary } from "../lib/summary";
 import { apiError } from "../middleware/error";
 import type { TenantEnv } from "../middleware/tenant";
@@ -76,7 +77,7 @@ routes.get("/", validate("query", z.strictObject(pageQuery)), async (c) => {
 
 const searchQuery = z.strictObject({
   ...pageQuery,
-  q: z.string().trim().min(1).max(100),
+  q: z.string().trim().min(1).max(100).optional(),
   department: z.string().trim().min(1).max(100).optional(),
   // `trending` is in the contract but has no score to sort by yet (#68).
   sort: z.enum(["rating", "reviews"]).default("rating"),
@@ -84,45 +85,82 @@ const searchQuery = z.strictObject({
 const searchKey = z.tuple([z.number(), z.string(), z.string()]);
 const literal = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
-// Every word must appear in the name or department, in any order.
+// Every word must appear in the name or department, in any order. When nothing
+// does, small spelling mistakes are allowed.
 // Registered before "/:facultyId", which would otherwise match "search".
 routes.get("/search", validate("query", searchQuery), async (c) => {
   const { limit = 20, cursor, q, department, sort } = c.req.valid("query");
-  const tag = `search:${sort}`;
-  const key = cursor ? decodeCursor(cursor, tag, searchKey) : null;
-  if (cursor && !key) return invalidCursor(c);
-
+  const db = createDb(c.env.DB);
+  const universityId = c.get("university").id;
   const score =
     sort === "reviews" ? faculty.totalRatings : faculty.bayesianRating;
-  const words = q.split(/\s+/).map((word) => {
-    const pattern = `%${literal(word)}%`;
-    return sql`(${faculty.name} like ${pattern} escape '\\' or ${faculty.department} like ${pattern} escape '\\')`;
-  });
-  const rows = await createDb(c.env.DB)
-    .select()
+
+  // Later pages keep to the kind of match the first page found.
+  const exactTag = `search:${sort}`;
+  const misspelledTag = `search:${sort}:misspelled`;
+  const exactKey = cursor ? decodeCursor(cursor, exactTag, searchKey) : null;
+  const misspelledKey =
+    cursor && q ? decodeCursor(cursor, misspelledTag, searchKey) : null;
+  if (cursor && !exactKey && !misspelledKey) return invalidCursor(c);
+
+  const search = async (
+    tag: string,
+    key: z.infer<typeof searchKey> | null,
+    ...matches: SQL[]
+  ) => {
+    const rows = await db
+      .select()
+      .from(faculty)
+      .where(
+        scoped(
+          faculty,
+          universityId,
+          ...matches,
+          department ? eq(faculty.department, department) : undefined,
+          key
+            ? sql`(-${score}, ${faculty.name}, ${faculty.id}) > (${-key[0]}, ${key[1]}, ${key[2]})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(score), asc(faculty.name), asc(faculty.id))
+      .limit(limit + 1);
+    const page = toPage(rows, limit, tag, (row) => [
+      sort === "reviews" ? row.totalRatings : row.bayesianRating,
+      row.name,
+      row.id,
+    ]);
+    return {
+      items: page.items.map(toFaculty),
+      nextCursor: page.nextCursor,
+    };
+  };
+
+  if (!misspelledKey) {
+    const words = (q?.split(/\s+/) ?? []).map((word) => {
+      const pattern = `%${literal(word)}%`;
+      return sql`(${faculty.name} like ${pattern} escape '\\' or ${faculty.department} like ${pattern} escape '\\')`;
+    });
+    const page = await search(exactTag, exactKey, ...words);
+    if (!q || cursor || page.items.length > 0) return c.json(page);
+  }
+
+  // ponytail: compares every name of the university, about 1 ms for 600. Past
+  // tens of thousands, pick candidates with an FTS5 trigram index first.
+  const matches = misspelledMatcher(q ?? "");
+  const names = await db
+    .select({
+      id: faculty.id,
+      name: faculty.name,
+      department: faculty.department,
+    })
     .from(faculty)
-    .where(
-      scoped(
-        faculty,
-        c.get("university").id,
-        ...words,
-        department ? eq(faculty.department, department) : undefined,
-        key
-          ? sql`(-${score}, ${faculty.name}, ${faculty.id}) > (${-key[0]}, ${key[1]}, ${key[2]})`
-          : undefined,
-      ),
-    )
-    .orderBy(desc(score), asc(faculty.name), asc(faculty.id))
-    .limit(limit + 1);
-  const page = toPage(rows, limit, tag, (row) => [
-    sort === "reviews" ? row.totalRatings : row.bayesianRating,
-    row.name,
-    row.id,
-  ]);
-  return c.json({
-    items: page.items.map(toFaculty),
-    nextCursor: page.nextCursor,
-  });
+    .where(scoped(faculty, universityId));
+  const ids = names
+    .filter((row) => matches(`${row.name} ${row.department ?? ""}`))
+    .map((row) => row.id);
+  return c.json(
+    await search(misspelledTag, misspelledKey, inArray(faculty.id, ids)),
+  );
 });
 
 const facultyParam = validate("param", z.strictObject({ facultyId: opaqueId }));
