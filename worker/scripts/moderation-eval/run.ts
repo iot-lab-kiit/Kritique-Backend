@@ -169,6 +169,7 @@ export function score(results: Result[], memoryBytes: number) {
   };
 }
 
+/** Ollama's own figure. It can be far below what the process really uses. */
 async function memoryOf(model: string): Promise<number> {
   const response = await fetch(`${OLLAMA}/api/ps`);
   const { models } = (await response.json()) as {
@@ -228,7 +229,9 @@ async function main() {
   console.log(
     `Time:        median ${seconds(report.medianMs)}, p95 ${seconds(report.p95Ms)}`,
   );
-  console.log(`Memory:      ${(report.memoryBytes / 1e9).toFixed(1)} GB`);
+  console.log(
+    `Memory:      ${(report.memoryBytes / 1e9).toFixed(1)} GB (/api/ps; check the process too)`,
+  );
   console.log(`Meets #126:  ${report.passes ? "yes" : "no"}`);
 }
 
