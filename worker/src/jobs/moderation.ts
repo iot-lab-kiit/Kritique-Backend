@@ -3,6 +3,7 @@ import { and, asc, eq, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { moderationJobs, replies, reviews } from "../db/schema";
 import type { Moderator, Verdict } from "../lib/moderation";
+import { refreshKarma } from "../lib/reputation";
 import { refreshReplyCount } from "../routes/replies";
 import { refreshFacultyStats } from "../routes/reviews";
 
@@ -88,6 +89,7 @@ export async function moderateNext(
           ),
         ),
       refreshFacultyStats(db, review.universityId, review.facultyId),
+      refreshKarma(db, review.userId),
       finish,
     ]);
   } else if (reply) {

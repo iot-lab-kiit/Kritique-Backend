@@ -3,7 +3,7 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
 import { FACULTY_STATS } from "../db/faculty-stats";
-import { faculty, reviews, users, votes } from "../db/schema";
+import { faculty, reviews, votes } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
 import { enqueueModeration } from "../lib/moderation";
 import { enqueueBookmarkNotifications } from "../lib/notifications";
@@ -14,6 +14,13 @@ import {
   toPage,
 } from "../lib/pagination";
 import { checkText } from "../lib/profanity";
+import {
+  type AuthorRow,
+  readAuthor,
+  readAuthors,
+  refreshKarma,
+  toAuthor,
+} from "../lib/reputation";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -23,7 +30,7 @@ type ReviewRow = typeof reviews.$inferSelect;
 // Others see the masked text; the author sees what they wrote.
 export function toReview(
   row: ReviewRow,
-  anonName: string,
+  author: AuthorRow,
   viewerId: string | null,
   myVote: number | null,
 ) {
@@ -36,7 +43,7 @@ export function toReview(
   return {
     id: row.id,
     facultyId: row.facultyId,
-    author: { id: row.userId, anonName },
+    author: toAuthor(row.userId, author),
     rating: row.rating,
     ...(feedback && { feedback }),
     criteria: {
@@ -97,10 +104,13 @@ export async function reviewPage(
   }
 
   const viewerId = c.get("account")?.id ?? null;
-  const rows = await createDb(c.env.DB)
-    .select({ review: reviews, anonName: users.anonName, myVote: votes.value })
+  const db = createDb(c.env.DB);
+  const rows = await db
+    .select({
+      review: reviews,
+      myVote: votes.value,
+    })
     .from(reviews)
-    .innerJoin(users, eq(users.id, reviews.userId))
     .leftJoin(
       votes,
       and(eq(votes.reviewId, reviews.id), eq(votes.userId, viewerId ?? "")),
@@ -125,9 +135,13 @@ export async function reviewPage(
       ? [review.upvotes - review.downvotes, review.createdAt, review.id]
       : [review.createdAt, review.id],
   );
+  const authorOf = await readAuthors(
+    db,
+    page.items.map(({ review }) => review.userId),
+  );
   return {
     items: page.items.map((row) =>
-      toReview(row.review, row.anonName, viewerId, row.myVote),
+      toReview(row.review, authorOf(row.review.userId), viewerId, row.myVote),
     ),
     nextCursor: page.nextCursor,
   };
@@ -281,7 +295,10 @@ routes.post("/", validate("json", createSchema), async (c) => {
   if (result.status === 409) {
     return apiError(c, 409, result.error.code, result.error.message);
   }
-  return c.json(toReview(result.review, account.anonName, account.id, 0), 201);
+  return c.json(
+    toReview(result.review, await readAuthor(db, account.id), account.id, 0),
+    201,
+  );
 });
 
 const reviewParam = validate("param", z.strictObject({ reviewId: opaqueId }));
@@ -382,7 +399,12 @@ routes.patch(
     ]);
     if (!updated) return apiError(c, 404, "NOT_FOUND", "Resource not found.");
     return c.json(
-      toReview(updated, account.anonName, account.id, vote?.value ?? null),
+      toReview(
+        updated,
+        await readAuthor(db, account.id),
+        account.id,
+        vote?.value ?? null,
+      ),
     );
   },
 );
@@ -409,6 +431,7 @@ routes.delete("/:reviewId", reviewParam, async (c) => {
         ),
       ),
     refreshFacultyStats(db, university.id, found.review.facultyId),
+    refreshKarma(db, account.id),
   ]);
   return c.body(null, 204);
 });

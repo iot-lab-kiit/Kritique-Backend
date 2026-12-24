@@ -19,6 +19,7 @@ import {
   replies,
   reviews,
   users,
+  votes,
 } from "../src/db/schema";
 import { moderateNext } from "../src/jobs/moderation";
 import { dropStale, notifyNext } from "../src/jobs/notify";
@@ -289,7 +290,10 @@ describe("upvotes", () => {
     await vote(reader, 1);
     expect(await jobs()).toEqual([]);
 
+    // The older vote stays old, even when repeated while a push is waiting.
+    await db.update(votes).set({ updatedAt: "2026-01-01T10:00:00.000Z" });
     await vote(other, 1);
+    await vote(reader, 1);
     await vote(other, 0);
     expect(await deliver()).toEqual([]);
   });

@@ -4,6 +4,7 @@ import { applyMigrations, createDb, openDatabase } from "./db/client";
 import { createApp } from "./index";
 import { runModeration } from "./jobs/moderation";
 import { runNotifications } from "./jobs/notify";
+import { runReputation } from "./jobs/reputation";
 import { createSummaryJob } from "./jobs/summaries";
 import { createFcm, type PushSender, parseServiceAccount } from "./lib/fcm";
 import { ollamaModerator } from "./lib/moderation";
@@ -68,6 +69,8 @@ if (!sendPush) {
 void runNotifications(createDb(db), sendPush, {
   moderated: ollamaUrl !== undefined,
 });
+
+void runReputation(createDb(db));
 
 function shutdown() {
   server.close(() => {

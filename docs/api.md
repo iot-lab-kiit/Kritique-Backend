@@ -156,6 +156,21 @@ A request in the old style, with `rating` and no `criteria`, answers `400` with 
 
 A review appears at once and is then checked in the background. If the [AI check](moderation-model.md) flags it, its `status` becomes `hidden`. Text with banned words is refused straight away with `422 CONTENT_REJECTED`. Replies work the same way.
 
+### Badges
+
+The `author` of a review or reply has `badges`, a list of the earned ones: `{ "type": "helpful", "level": 2 }`.
+
+| `type` | Counts | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|
+| `reviewer` | Published reviews | 3 | 10 | 25 |
+| `helpful` | Karma, from votes on their reviews | 5 | 25 | 100 |
+| `supporter` | Other students' reviews they replied to | 5 | 20 | 50 |
+| `pioneer` | Teachers they were the first to review | 1 | 5 | 10 |
+
+The caller's own account lists all four, with `count` and the `next` level's number, for showing progress. Nobody else sees the counts.
+
+Karma is upvotes minus downvotes on published reviews, never below 0. In one day (UTC), one voter counts for at most 1 and all voters together for at most 10. Badges change at once, and a level is lost when the count drops below it. Hidden and deleted content doesn't count, and reviews from deleted accounts have no badges.
+
 ## Replies
 
 | Endpoint | What it does |

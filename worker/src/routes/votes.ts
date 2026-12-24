@@ -5,6 +5,7 @@ import { createDb } from "../db/client";
 import { reviews, votes } from "../db/schema";
 import { scoped } from "../db/scope";
 import { enqueueUpvoteNotification } from "../lib/notifications";
+import { refreshKarma } from "../lib/reputation";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -111,8 +112,11 @@ routes.put(
             value,
             updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
           },
+          // Repeating a vote doesn't make it a new one.
+          setWhere: sql`${votes.value} <> excluded.value`,
         }),
       refreshCounts(db, reviewId),
+      refreshKarma(db, review.userId),
     ]);
     return c.json({ ...counts, myVote: value });
   },
@@ -132,6 +136,7 @@ routes.delete("/:reviewId/vote", reviewParam, async (c) => {
         and(eq(votes.reviewId, reviewId), eq(votes.userId, account?.id ?? "")),
       ),
     refreshCounts(db, reviewId),
+    refreshKarma(db, review.userId),
   ]);
   return c.json({ ...counts, myVote: 0 });
 });

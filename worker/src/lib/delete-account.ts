@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { createDb } from "../db/client";
+import { removeVoterFromKarma } from "./reputation";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -49,6 +50,7 @@ export async function deleteAccount(db: Db, userId: string) {
           and f.user_id <> ${userId})
       where id in
         (select faculty_id from faculty_reactions where user_id = ${userId})`),
+    removeVoterFromKarma(db, userId),
     db.run(sql`delete from users where id = ${userId}`),
   ]);
 }

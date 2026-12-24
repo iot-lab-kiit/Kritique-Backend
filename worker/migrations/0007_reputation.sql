@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `karma` integer DEFAULT 0 NOT NULL;
