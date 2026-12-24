@@ -81,11 +81,11 @@ bun scripts/migrate-from-mongo.ts verify --out ~/kritique-migration/out
 Announce the window in the app (Remote Config banner) at least a day ahead.
 
 1. **v1 read-only.** Point Render's `MONGO_URI` at a MongoDB user with the `read` role only, then redeploy. Reads keep working and writes fail. Nothing written to v1 after this point can be lost.
-2. **Final snapshot and migration.** Repeat steps 1–2 on the now-frozen data. Then run `bun run migrate`, `apply` and `verify` against the empty production database (its `DATABASE_URL` and `DATABASE_AUTH_TOKEN`, or the file route from step 3). Don't continue unless `verify` passes.
+2. **Final snapshot and migration.** Repeat steps 1–2 on the now-frozen data. Then run `bun run migrate`, `apply` and `verify` against a fresh local file, as in the rehearsal. Don't continue unless `verify` passes. Then load that file into production (`docs/production.md` section 4).
 3. **Release.** Ship the app build that talks to v2. Keep the old version allowed at first.
 4. **Watch for a day.** Check the v2 service logs and error rates, and test real sign-ins.
 5. **Force update.** Raise the Remote Config minimum version so the remaining v1 clients update.
-6. **Shut down v1.** Once v1 traffic has stopped: take a last backup, suspend the Render service, then delete it and the v1 code in a separate PR. Keep the final Mongo archive (encrypted, off this laptop too) until production database backups and restore (#35) are in place.
+6. **Shut down v1.** Once v1 traffic has stopped: take a last backup, suspend the Render service, then delete it and the v1 code in a separate PR. Keep the final Mongo archive (encrypted, off this laptop too) until a production restore has been tested (`docs/production.md`).
 
 ## 5. Rollback plan
 
@@ -93,6 +93,6 @@ Announce the window in the app (Remote Config banner) at least a day ahead.
 |---|---|---|---|
 | Before step 3 (release) | `verify` fails, or the staging app check fails | Stop. Restore the writable `MONGO_URI` on Render. Fix the cause and repeat later. | None. v2 has served nobody. |
 | Steps 3–4 (old app still allowed) | v2 errors, wrong data, or sign-in failures | Restore the writable `MONGO_URI` on Render. Pull the v2 build from rollout (Play staged rollout halt). Announce. | Writes made to v2 since release aren't in v1. Export them from the v2 database (`sqlite3 kritique.db .dump`, or the libSQL host's export) and apply them to Mongo by hand before reopening v1, or accept losing them. Keep this window short. |
-| After step 5 (force update) | Serious v2 problem | Fix forward on v2. For data damage, restore the v2 database from its latest backup (the restore procedure is in #35). | Up to the restore point. |
+| After step 5 (force update) | Serious v2 problem | Fix forward on v2. For data damage, restore the v2 database from its latest backup (`docs/production.md` section 3). | Up to the restore point. |
 
-The Mongo archive from step 4.2 is the last v1 state. Keep it until v1 is deleted and the production database restore (#35) is proven.
+The Mongo archive from step 4.2 is the last v1 state. Keep it until v1 is deleted and a production restore (`docs/production.md`) is proven.

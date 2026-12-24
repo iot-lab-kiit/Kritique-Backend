@@ -1,0 +1,84 @@
+# Kritique production stack for Dokploy. Setup and restore: docs/production.md.
+# Service and volume names differ from staging on purpose: both stacks run on the
+# same server, and staging's restore commands must never match production.
+# Variables come from Dokploy's Environment tab.
+services:
+  # The API and the backup service both run as uid 1000. Docker creates volumes
+  # root-owned, so fix ownership first.
+  prod-init:
+    image: alpine:3.22
+    command: ["chown", "1000:1000", "/data", "/backups"]
+    volumes:
+      - prod-data:/data
+      - prod-backups:/backups
+
+  api:
+    build: ../worker
+    restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    depends_on:
+      prod-init:
+        condition: service_completed_successfully
+    expose: ["8080"]
+    environment:
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID in the Environment tab}
+      TERMS_VERSION: ${TERMS_VERSION:-}
+      REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+    volumes: [prod-data:/data]
+    # Swaps in a database prepared by `kritique-backup restore` before the server
+    # opens it. The previous one stays as before-restore.db. Safe to interrupt:
+    # restore.db is moved last, so the next start finishes the job.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        cd /data
+        if [ -f restore.db ]; then
+          if [ -f kritique.db ]; then
+            rm -f before-restore.db before-restore.db-wal
+            mv kritique.db before-restore.db
+          fi
+          if [ -f kritique.db-wal ]; then mv kritique.db-wal before-restore.db-wal; fi
+          rm -f kritique.db-shm
+          mv restore.db kritique.db
+          echo "restored database is in place; the previous one is before-restore.db"
+        fi
+        cd /app
+        exec node dist/server.js
+
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:?set OFFSITE_BUCKET in the Environment tab}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${OFFSITE_PROVIDER:-Cloudflare}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_REGION: ${OFFSITE_REGION:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY_ID:?set OFFSITE_ACCESS_KEY_ID in the Environment tab}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_ACCESS_KEY:?set OFFSITE_SECRET_ACCESS_KEY in the Environment tab}
+      # Bucket-scoped keys can't create or list buckets.
+      RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET: "true"
+      # All settings come from the environment; there is no config file.
+      RCLONE_CONFIG: /dev/null
+    volumes:
+      - prod-data:/data
+      - prod-backups:/backups
+    # Unhealthy when no backup has fully succeeded for 13 hours (two missed runs).
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /backups/.last-ok -mmin -780 2>/dev/null)\" ]"]
+      interval: 5m
+      timeout: 5s
+      retries: 1
+      start_period: 5m
+
+volumes:
+  prod-data:
+  prod-backups:
