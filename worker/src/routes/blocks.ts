@@ -1,15 +1,59 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
 import { blocks, users } from "../db/schema";
 import { scoped } from "../db/scope";
+import {
+  decodeCursor,
+  invalidCursor,
+  pageQuery,
+  toPage,
+} from "../lib/pagination";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
 
 const routes = new Hono<TenantEnv>();
 const userParam = validate("param", z.strictObject({ userId: opaqueId }));
+
+const blockKey = z.tuple([z.string(), z.string()]);
+
+// Most recently blocked first. Deleted accounts are left out: each of their
+// reviews has its own blank author and block (lib/delete-account.ts).
+routes.get("/", validate("query", z.strictObject(pageQuery)), async (c) => {
+  const { limit = 20, cursor } = c.req.valid("query");
+  const key = cursor ? decodeCursor(cursor, "blocks", blockKey) : null;
+  if (cursor && !key) return invalidCursor(c);
+
+  const account = c.get("account");
+  if (!account) return c.json({ items: [], nextCursor: null });
+
+  const rows = await createDb(c.env.DB)
+    .select({
+      id: users.id,
+      anonName: users.anonName,
+      blockedAt: blocks.createdAt,
+    })
+    .from(blocks)
+    .innerJoin(users, eq(users.id, blocks.blockedUserId))
+    .where(
+      scoped(
+        blocks,
+        c.get("university").id,
+        eq(blocks.userId, account.id),
+        sql`${users.firebaseUid} not like 'deleted:%'`,
+        key
+          ? sql`(${blocks.createdAt}, ${users.id}) < (${key[0]}, ${key[1]})`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(blocks.createdAt), desc(users.id))
+    .limit(limit + 1);
+  return c.json(
+    toPage(rows, limit, "blocks", (row) => [row.blockedAt, row.id]),
+  );
+});
 
 routes.put("/:userId", userParam, async (c) => {
   const account = c.get("account");

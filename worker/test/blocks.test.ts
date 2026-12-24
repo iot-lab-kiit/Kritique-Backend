@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import {
+  blocks,
   faculty,
   replies,
   reviews,
@@ -126,6 +128,51 @@ describe("blocks", () => {
     const after = await views(blocker);
     expect(after.reviews).toContain("r-troll");
     expect(after.trollReply).toBe(200);
+  });
+
+  it("lists the caller's blocked users, newest first, by anonymous name", async () => {
+    const list = async (user: TestUser, query = "") => {
+      const res = await call(user, "get", "/v2/blocks", {
+        path: `/v2/blocks${query}`,
+      });
+      expect(res.problems).toEqual([]);
+      return {
+        status: res.status,
+        ...(res.body as Page & { nextCursor: string | null }),
+      };
+    };
+    expect((await list(blocker)).items).toEqual([]);
+    for (const [who, day] of [
+      ["nice", 1],
+      ["troll", 2],
+    ] as const) {
+      await block(`user-${who}`);
+      await db
+        .update(blocks)
+        .set({ createdAt: `2026-01-0${day}T00:00:00.000Z` })
+        .where(eq(blocks.blockedUserId, `user-${who}`));
+    }
+
+    const first = await list(blocker, "?limit=1");
+    expect(first.items).toEqual([
+      {
+        id: "user-troll",
+        anonName: "Anon user-troll",
+        blockedAt: "2026-01-02T00:00:00.000Z",
+      },
+    ]);
+    const second = await list(blocker, `?limit=1&cursor=${first.nextCursor}`);
+    expect(ids(second)).toEqual(["user-nice"]);
+    expect(second.nextCursor).toBeNull();
+    expect((await list(blocker, "?cursor=bad")).status).toBe(400);
+
+    expect((await list(bystander)).items).toEqual([]);
+    const visitor = { uid: "uid-new", email: "new@kiit.ac.in" };
+    expect((await list(visitor)).items).toEqual([]);
+
+    await unblock("user-troll");
+    expect(ids(await list(blocker))).toEqual(["user-nice"]);
+    await unblock("user-nice");
   });
 
   it("refuses self-blocks, unknown users and other universities", async () => {

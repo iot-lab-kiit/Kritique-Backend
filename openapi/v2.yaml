@@ -1551,6 +1551,49 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/ServerError'
+  /v2/blocks:
+    get:
+      tags:
+        - Safety
+      operationId: listBlocks
+      summary: List blocked users
+      description: >-
+        Returns the users the caller has blocked, most recently blocked first.
+        Deleted accounts are not listed, but their reviews stay hidden.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedUserPage'
+              example:
+                items:
+                  - id: demo-user
+                    anonName: Quiet Finch
+                    blockedAt: '2026-01-15T10:20:30.000Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
   '/v2/blocks/{userId}':
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -2973,6 +3016,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Review'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
+    BlockedUser:
+      type: object
+      required:
+        - id
+        - anonName
+        - blockedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        anonName:
+          type: string
+        blockedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    BlockedUserPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockedUser'
         nextCursor:
           type: string
           nullable: true
