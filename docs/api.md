@@ -6,6 +6,16 @@ Every endpoint of the v2 API in [`worker/`](../worker/README.md). The exact requ
 
 ## Basics
 
+**Servers.** Paths below go after one of these:
+
+| Server | Address | Data |
+|---|---|---|
+| Staging | `https://kritique-staging-api.iotkiit.in` | Shared by the team, real sign-in |
+| Local | `http://127.0.0.1:8787` | [Your own copy](../worker/README.md#local-development) |
+| Mock | `http://127.0.0.1:4010` | [Fixed examples](../README.md#openapi-v2-and-prism-mock), any token works |
+
+There is no production server for v2 yet. The released app still uses [v1](v1.md).
+
 **Sign-in.** Every endpoint except health and universities needs `Authorization: Bearer <Firebase ID token>`. The server works out the university from the verified email, and a caller only ever sees that university's data.
 
 **First call.** After sign-in, call `PUT /v2/me` to create the account. Until then, most writes answer `404 NOT_FOUND`.
@@ -96,6 +106,47 @@ The four star ratings are whole numbers from 1 to 5:
 The server calculates the overall `rating` as the average of the four. Sending `rating` answers `400`. An edit that changes one star rating must send all four. A teacher's `criteriaAverages` has the average of each, and `avgRating` is the average of the overall ratings.
 
 Older reviews have only an overall rating. It stands in for each missing star rating: exactly in the teacher's averages, and rounded to a whole star on the review. If v1 saved a separate teaching, behaviour or marks rating, that is used instead.
+
+Example, `POST /v2/reviews`:
+
+```json
+{
+  "facultyId": "demo-faculty",
+  "feedback": "Explains well, but marks strictly.",
+  "criteria": { "teaching": 5, "grading": 1, "approachability": 2, "attendance": 3 },
+  "course": "Algebra"
+}
+```
+
+It answers `201` with the review. `rating` is the calculated overall rating:
+
+```json
+{
+  "id": "a75ab4ba-48a7-4e3c-822c-f20dd11ca81b",
+  "facultyId": "demo-faculty",
+  "author": { "id": "13aefb4a-3f28-4db8-b806-029ffecb74b4", "anonName": "Elegant Zebra" },
+  "rating": 2.75,
+  "feedback": "Explains well, but marks strictly.",
+  "criteria": { "teaching": 5, "grading": 1, "attendance": 3, "approachability": 2 },
+  "course": "Algebra",
+  "createdAt": "2026-12-24T19:56:14.372Z",
+  "updatedAt": "2026-12-24T19:56:14.372Z",
+  "status": "published",
+  "isMine": true,
+  "replyCount": 0,
+  "upvotes": 0,
+  "downvotes": 0,
+  "myVote": 0
+}
+```
+
+To raise only the marks rating, `PATCH /v2/reviews/{reviewId}` with all four. The overall rating becomes 3.25:
+
+```json
+{ "criteria": { "teaching": 5, "grading": 3, "approachability": 2, "attendance": 3 } }
+```
+
+A request in the old style, with `rating` and no `criteria`, answers `400` with `"fields": { "criteria": "REQUIRED", "rating": "UNKNOWN_FIELD" }`.
 
 A review appears at once and is then checked in the background. If the [AI check](moderation-model.md) flags it, its `status` becomes `hidden`. Text with banned words is refused straight away with `422 CONTENT_REJECTED`. Replies work the same way.
 
