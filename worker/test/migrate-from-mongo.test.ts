@@ -199,6 +199,23 @@ describe("Mongo → libSQL migration", () => {
     );
   });
 
+  it("accepts an average stored on a rounding boundary (#120)", () => {
+    // 32 ratings summing to 124 average exactly 3.875, which SQLite stores
+    // as 3.88. JS float summation can give 3.8749999999999996 instead.
+    const expected = {
+      counts: {},
+      faculty: { x: { totalRatings: 32, avgRating: 3.8749999999999996 } },
+    };
+    const stored = (avg: number) => [
+      { id: "x", total_ratings: 32, avg_rating: avg },
+    ];
+    expect(verify(expected, {}, stored(3.88))).toEqual([]);
+    expect(verify(expected, {}, stored(3.87))).toEqual([]);
+    expect(verify(expected, {}, stored(3.86))).toEqual([
+      "faculty x: expected 32 ratings avg 3.87, found 32 avg 3.86",
+    ]);
+  });
+
   it("rolls back a failing chunk as a whole", async () => {
     const before = await query<{ n: number }>(
       "SELECT count(*) AS n FROM faculty",
