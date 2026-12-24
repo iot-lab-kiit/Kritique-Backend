@@ -47,6 +47,12 @@ beforeAll(async () => {
       name: "Kiit Teacher",
       teachingSum: 9,
       teachingCount: 2,
+      gradingSum: 8,
+      gradingCount: 2,
+      attendanceSum: 7,
+      attendanceCount: 2,
+      approachabilitySum: 10,
+      approachabilityCount: 2,
       avgRating: 4.5,
       totalRatings: 2,
     },
@@ -153,7 +159,12 @@ describe("faculty scoping", () => {
       photoUrl: null,
       avgRating: 4.5,
       totalRatings: 2,
-      criteriaAverages: { teaching: 4.5 },
+      criteriaAverages: {
+        teaching: 4.5,
+        grading: 4,
+        attendance: 3.5,
+        approachability: 5,
+      },
     });
   });
 

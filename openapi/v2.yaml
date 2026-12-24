@@ -380,6 +380,11 @@ paths:
                         experience: 6
                         avgRating: 4.5
                         totalRatings: 2
+                        criteriaAverages:
+                          teaching: 5
+                          grading: 4.5
+                          attendance: 4
+                          approachability: 4.5
                     nextCursor: demo-next
                 lastPage:
                   value:
@@ -435,6 +440,11 @@ paths:
                     experience: 6
                     avgRating: 4.5
                     totalRatings: 2
+                    criteriaAverages:
+                      teaching: 5
+                      grading: 4.5
+                      attendance: 4
+                      approachability: 4.5
                 nextCursor: null
         '400':
           $ref: '#/components/responses/InvalidPage'
@@ -479,6 +489,11 @@ paths:
                 experience: 6
                 avgRating: 4.5
                 totalRatings: 2
+                criteriaAverages:
+                  teaching: 5
+                  grading: 4.5
+                  attendance: 4
+                  approachability: 4.5
                 aiSummary:
                   status: ready
                   teaching: Students say the explanations are clear.
@@ -654,6 +669,11 @@ paths:
                       anonName: Curious Finch
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
+                    criteria:
+                      teaching: 5
+                      grading: 4
+                      attendance: 4
+                      approachability: 5
                     createdAt: '2026-01-15T10:20:30Z'
                     updatedAt: '2026-01-15T10:20:30Z'
                     status: published
@@ -710,6 +730,11 @@ paths:
                       anonName: Curious Finch
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
+                    criteria:
+                      teaching: 5
+                      grading: 4
+                      attendance: 4
+                      approachability: 5
                     createdAt: '2026-01-15T10:20:30Z'
                     updatedAt: '2026-01-15T10:20:30Z'
                     status: published
@@ -753,7 +778,11 @@ paths:
               $ref: '#/components/schemas/CreateReview'
             example:
               facultyId: demo-faculty
-              rating: 4.5
+              criteria:
+                teaching: 5
+                grading: 4
+                attendance: 4
+                approachability: 5
               feedback: The practice problems helped me understand the material.
       responses:
         '201':
@@ -773,6 +802,11 @@ paths:
                   anonName: Quiet Finch
                 rating: 4.5
                 feedback: The practice problems helped me understand the material.
+                criteria:
+                  teaching: 5
+                  grading: 4
+                  attendance: 4
+                  approachability: 5
                 createdAt: '2026-01-15T10:20:30Z'
                 updatedAt: '2026-01-15T10:20:30Z'
                 status: pending
@@ -847,7 +881,11 @@ paths:
             schema:
               $ref: '#/components/schemas/UpdateReview'
             example:
-              rating: 5
+              criteria:
+                teaching: 5
+                grading: 5
+                attendance: 5
+                approachability: 5
       responses:
         '200':
           description: Success.
@@ -866,6 +904,11 @@ paths:
                   anonName: Quiet Finch
                 rating: 5
                 feedback: The practice problems helped me understand the material.
+                criteria:
+                  teaching: 5
+                  grading: 5
+                  attendance: 5
+                  approachability: 5
                 createdAt: '2026-01-15T10:20:30Z'
                 updatedAt: '2026-01-15T10:20:30Z'
                 status: pending
@@ -952,6 +995,11 @@ paths:
                       anonName: Quiet Finch
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
+                    criteria:
+                      teaching: 5
+                      grading: 4
+                      attendance: 4
+                      approachability: 5
                     createdAt: '2026-01-15T10:20:30Z'
                     updatedAt: '2026-01-15T10:20:30Z'
                     status: pending
@@ -2583,7 +2631,15 @@ components:
               type: number
               minimum: 0
               maximum: 5
-          description: An average is omitted when no ratings exist for that criterion.
+          description: >-
+            The average of each of the four ratings. Omitted when there are no
+            reviews. Reviews written before there were four count with their
+            old rating.
+          required:
+            - teaching
+            - grading
+            - attendance
+            - approachability
         aiSummary:
           $ref: '#/components/schemas/AiSummary'
     AiSummary:
@@ -2622,24 +2678,35 @@ components:
           $ref: '#/components/schemas/UtcTimestamp'
     ReviewCriteria:
       type: object
+      description: >-
+        The four separate ratings, in whole stars. For attendance, 5 is easy
+        and 1 is very strict. Reviews written before there were four are filled
+        in with their old rating, rounded.
+      required:
+        - teaching
+        - grading
+        - attendance
+        - approachability
       properties:
         teaching:
           type: integer
           minimum: 1
           maximum: 5
         grading:
+          description: How they give marks.
           type: integer
           minimum: 1
           maximum: 5
         attendance:
+          description: 1 is very strict, 5 is easy.
           type: integer
           minimum: 1
           maximum: 5
         approachability:
+          description: Their behaviour towards students.
           type: integer
           minimum: 1
           maximum: 5
-      minProperties: 1
       additionalProperties: false
     ReviewAuthor:
       type: object
@@ -2661,6 +2728,7 @@ components:
         - facultyId
         - author
         - rating
+        - criteria
         - createdAt
         - updatedAt
         - status
@@ -2678,6 +2746,7 @@ components:
           $ref: '#/components/schemas/ReviewAuthor'
         rating:
           type: number
+          description: Overall rating, the average of the four `criteria`.
           minimum: 1
           maximum: 5
         feedback:
@@ -2724,15 +2793,11 @@ components:
       type: object
       required:
         - facultyId
-        - rating
+        - criteria
         - feedback
       properties:
         facultyId:
           $ref: '#/components/schemas/OpaqueId'
-        rating:
-          type: number
-          minimum: 1
-          maximum: 5
         feedback:
           type: string
           minLength: 1
@@ -2748,10 +2813,6 @@ components:
     UpdateReview:
       type: object
       properties:
-        rating:
-          type: number
-          minimum: 1
-          maximum: 5
         feedback:
           type: string
           minLength: 1

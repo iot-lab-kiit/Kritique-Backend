@@ -7,6 +7,14 @@ import { env } from "./env";
 
 export type TestUser = { uid: string; email: string; provider?: string };
 
+/** `criteria` with the same number of stars for all four. */
+export const stars = (n: number) => ({
+  teaching: n,
+  grading: n,
+  attendance: n,
+  approachability: n,
+});
+
 // Stands in for Firebase token verification, which test/firebase-auth.test.ts
 // covers against real signatures.
 const testAuth = createMiddleware(async (c, next) => {

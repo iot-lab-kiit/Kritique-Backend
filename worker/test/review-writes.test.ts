@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
@@ -9,7 +10,7 @@ import {
   users,
 } from "../src/db/schema";
 import { applyTestMigrations, env } from "./env";
-import { call, type TestUser } from "./helpers";
+import { call, stars, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
 const student = (name: string): TestUser => ({
@@ -48,6 +49,11 @@ const remove = (user: TestUser, id: string) =>
   call(user, "delete", "/v2/reviews/{reviewId}", {
     path: `/v2/reviews/${id}`,
   });
+const edit = (user: TestUser, id: string, body: unknown) =>
+  call(user, "patch", "/v2/reviews/{reviewId}", {
+    path: `/v2/reviews/${id}`,
+    body,
+  });
 const facultyRow = async (id: string) =>
   (await db.select().from(faculty).where(eq(faculty.id, id)))[0];
 
@@ -55,34 +61,32 @@ describe("createReview", () => {
   it("creates a published review and updates the aggregates", async () => {
     const res = await create(alice, {
       facultyId: "f-1",
-      rating: 4,
       feedback: "Clear explanations.",
-      criteria: { teaching: 5, grading: 3 },
+      criteria: { teaching: 5, attendance: 3, grading: 1, approachability: 2 },
       course: "Algebra",
     });
     expect(res.problems).toEqual([]);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       facultyId: "f-1",
-      rating: 4,
+      rating: 2.75,
       feedback: "Clear explanations.",
-      criteria: { teaching: 5, grading: 3 },
+      criteria: { teaching: 5, attendance: 3, grading: 1, approachability: 2 },
       course: "Algebra",
       status: "published",
       isMine: true,
       myVote: 0,
     });
 
-    await create(bob, { facultyId: "f-1", rating: 3, feedback: "Okay." });
+    await create(bob, {
+      facultyId: "f-1",
+      criteria: stars(4),
+      feedback: "Okay.",
+    });
     const row = await facultyRow("f-1");
     expect(row).toMatchObject({
       totalRatings: 2,
-      avgRating: 3.5,
-      teachingSum: 5,
-      teachingCount: 1,
-      gradingSum: 3,
-      gradingCount: 1,
-      attendanceCount: 0,
+      avgRating: 3.38,
     });
     expect(row.bayesianRating).toBeGreaterThan(0);
 
@@ -90,16 +94,21 @@ describe("createReview", () => {
       path: "/v2/faculty/f-1",
     });
     expect(detail.body).toMatchObject({
-      avgRating: 3.5,
+      avgRating: 3.38,
       totalRatings: 2,
-      criteriaAverages: { teaching: 5, grading: 3 },
+      criteriaAverages: {
+        teaching: 4.5,
+        attendance: 3.5,
+        grading: 2.5,
+        approachability: 3,
+      },
     });
   });
 
   it("answers 409 for a second review of the same faculty", async () => {
     const res = await create(alice, {
       facultyId: "f-1",
-      rating: 1,
+      criteria: stars(1),
       feedback: "Again.",
     });
     expect(res.problems).toEqual([]);
@@ -111,7 +120,7 @@ describe("createReview", () => {
   it("rejects severe language and stores nothing", async () => {
     const res = await create(alice, {
       facultyId: "f-2",
-      rating: 1,
+      criteria: stars(1),
       feedback: "what a retard",
     });
     expect(res.problems).toEqual([]);
@@ -128,7 +137,7 @@ describe("createReview", () => {
   it("masks other profanity for everyone but the author", async () => {
     const res = await create(alice, {
       facultyId: "f-2",
-      rating: 2,
+      criteria: stars(2),
       feedback: "biatch of an exam",
     });
     expect(res.body).toMatchObject({ feedback: "biatch of an exam" });
@@ -142,29 +151,38 @@ describe("createReview", () => {
 
   it.each([
     [
-      { facultyId: "f-2", rating: 6, feedback: "x" },
-      { rating: "OUT_OF_RANGE" },
+      { facultyId: "f-2", rating: 3, criteria: stars(3), feedback: "x" },
+      { rating: "UNKNOWN_FIELD" },
     ],
-    [{ facultyId: "f-2", rating: 3 }, { feedback: "REQUIRED" }],
+    [{ facultyId: "f-2", feedback: "x" }, { criteria: "REQUIRED" }],
+    [{ facultyId: "f-2", criteria: stars(3) }, { feedback: "REQUIRED" }],
     [
-      { facultyId: "f-2", rating: 3, feedback: "   " },
+      { facultyId: "f-2", criteria: stars(3), feedback: "   " },
       { feedback: "TOO_SHORT" },
-    ],
-    [
-      { facultyId: "f-2", rating: 3, feedback: "x", criteria: {} },
-      { criteria: "INVALID" },
     ],
     [
       {
         facultyId: "f-2",
-        rating: 3,
         feedback: "x",
-        criteria: { teaching: 2.5 },
+        criteria: { ...stars(3), attendance: undefined },
+      },
+      { "criteria.attendance": "REQUIRED" },
+    ],
+    [
+      {
+        facultyId: "f-2",
+        feedback: "x",
+        criteria: { ...stars(3), teaching: 2.5 },
       },
       { "criteria.teaching": "INVALID" },
     ],
     [
-      { facultyId: "f-2", rating: 3, feedback: "x", userId: "someone" },
+      {
+        facultyId: "f-2",
+        criteria: stars(3),
+        feedback: "x",
+        userId: "someone",
+      },
       { userId: "UNKNOWN_FIELD" },
     ],
   ])("validates %j", async (body, fields) => {
@@ -177,13 +195,13 @@ describe("createReview", () => {
   it("answers 404 for faculty in another university, or before PUT /v2/me", async () => {
     const other = await create(bob, {
       facultyId: "f-beta",
-      rating: 3,
+      criteria: stars(3),
       feedback: "x",
     });
     expect(other.status).toBe(404);
     const unprovisioned = await create(student("nobody"), {
       facultyId: "f-2",
-      rating: 3,
+      criteria: stars(3),
       feedback: "x",
     });
     expect(unprovisioned.problems).toEqual([]);
@@ -198,7 +216,7 @@ describe("createReview", () => {
       raters.map((user, i) =>
         create(user, {
           facultyId: "f-race",
-          rating: ratings[i],
+          criteria: stars(ratings[i]),
           feedback: "x",
         }),
       ),
@@ -214,11 +232,15 @@ describe("createReview", () => {
     const many = Array.from({ length: 10 }, (_, i) => student(`many${i}`));
     await Promise.all(many.map((user) => call(user, "put", "/v2/me")));
     for (const user of many) {
-      await create(user, { facultyId: "f-big", rating: 4.8, feedback: "x" });
+      await create(user, {
+        facultyId: "f-big",
+        criteria: { ...stars(5), attendance: 4 },
+        feedback: "x",
+      });
     }
     await create(student("many0"), {
       facultyId: "f-small",
-      rating: 5,
+      criteria: stars(5),
       feedback: "x",
     });
     const big = await facultyRow("f-big");
@@ -234,7 +256,7 @@ describe("deleteReview", () => {
     await call(carol, "put", "/v2/me");
     const created = await create(carol, {
       facultyId: "f-2",
-      rating: 5,
+      criteria: stars(5),
       feedback: "Great.",
     });
     const { id } = created.body as { id: string };
@@ -273,12 +295,6 @@ describe("deleteReview", () => {
 });
 
 describe("updateReview", () => {
-  const edit = (user: TestUser, id: string, body: unknown) =>
-    call(user, "patch", "/v2/reviews/{reviewId}", {
-      path: `/v2/reviews/${id}`,
-      body,
-    });
-
   it("edits in place, keeps omitted fields, and updates the aggregates", async () => {
     const dave = student("dave");
     await call(dave, "put", "/v2/me");
@@ -287,28 +303,29 @@ describe("updateReview", () => {
       .values({ id: "f-edit", universityId: "kiit", name: "Edit" });
     const created = await create(dave, {
       facultyId: "f-edit",
-      rating: 2,
       feedback: "Hard grader.",
-      criteria: { grading: 1, teaching: 4 },
+      criteria: { ...stars(4), grading: 1 },
       course: "Physics",
     });
     const { id, createdAt } = created.body as { id: string; createdAt: string };
 
-    const res = await edit(dave, id, { rating: 5, criteria: { grading: 5 } });
+    const res = await edit(dave, id, {
+      criteria: { ...stars(4), grading: 5 },
+    });
     expect(res.problems).toEqual([]);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       id,
       createdAt,
-      rating: 5,
+      rating: 4.25,
       feedback: "Hard grader.",
-      criteria: { grading: 5, teaching: 4 },
+      criteria: { ...stars(4), grading: 5 },
       course: "Physics",
       isMine: true,
     });
     expect(await facultyRow("f-edit")).toMatchObject({
       totalRatings: 1,
-      avgRating: 5,
+      avgRating: 4.25,
       gradingSum: 5,
       teachingSum: 4,
     });
@@ -352,31 +369,42 @@ describe("updateReview", () => {
       .where(eq(users.firebaseUid, alice.uid))
       .limit(1);
 
-    const byOther = await edit(bob, own.id, { rating: 1 });
+    const byOther = await edit(bob, own.id, { criteria: stars(1) });
     expect(byOther.problems).toEqual([]);
     expect(byOther.status).toBe(403);
 
-    const empty = await edit(alice, own.id, {});
-    expect(empty.problems).toEqual([]);
-    expect(empty.status).toBe(400);
+    for (const body of [{}, { rating: 5 }, { criteria: { teaching: 5 } }]) {
+      const refused = await edit(alice, own.id, body);
+      expect(refused.problems).toEqual([]);
+      expect(refused.status).toBe(400);
+    }
 
-    const missing = await edit(alice, "no-such-review", { rating: 1 });
+    const missing = await edit(alice, "no-such-review", { criteria: stars(1) });
     expect(missing.status).toBe(404);
   });
 });
 
 describe("criteria, course and semester (#52)", () => {
   it.each([
-    [{ criteria: { teaching: 0 } }, { "criteria.teaching": "OUT_OF_RANGE" }],
-    [{ criteria: { teaching: 6 } }, { "criteria.teaching": "OUT_OF_RANGE" }],
-    [{ criteria: { behaviour: 3 } }, { "criteria.behaviour": "UNKNOWN_FIELD" }],
+    [
+      { criteria: { ...stars(3), teaching: 0 } },
+      { "criteria.teaching": "OUT_OF_RANGE" },
+    ],
+    [
+      { criteria: { ...stars(3), teaching: 6 } },
+      { "criteria.teaching": "OUT_OF_RANGE" },
+    ],
+    [
+      { criteria: { ...stars(3), behaviour: 3 } },
+      { "criteria.behaviour": "UNKNOWN_FIELD" },
+    ],
     [{ course: "" }, { course: "TOO_SHORT" }],
     [{ course: "x".repeat(101) }, { course: "TOO_LONG" }],
     [{ semester: 5 }, { semester: "INVALID" }],
   ])("rejects %j", async (extra, fields) => {
     const res = await create(bob, {
       facultyId: "f-2",
-      rating: 3,
+      criteria: stars(3),
       feedback: "x",
       ...extra,
     });
@@ -385,35 +413,86 @@ describe("criteria, course and semester (#52)", () => {
     expect(res.body).toMatchObject({ error: { fields } });
   });
 
-  it("renders migrated reviews that have only legacy ratings", async () => {
-    const [bobRow] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.firebaseUid, bob.uid));
-    await db.insert(faculty).values({
-      id: "f-legacy",
-      universityId: "kiit",
-      name: "Legacy",
+  it("fills in the four ratings of older reviews", async () => {
+    const f = { facultyId: "f-old", universityId: "kiit" };
+    const old = { ...f, feedback: "Old.", status: "published" as const };
+    const raters = ["old1", "old2", "old3"].map((name) => student(name));
+    const [one, two] = await Promise.all(
+      raters.map(async (user) => {
+        const { body } = await call(user, "put", "/v2/me");
+        return (body as { id: string }).id;
+      }),
+    );
+    await db
+      .insert(faculty)
+      .values({ id: "f-old", universityId: "kiit", name: "Old" });
+    await db.insert(reviews).values([
+      { ...old, id: "r-old1", userId: one, rating: 4 },
+      {
+        ...old,
+        id: "r-old2",
+        userId: two,
+        rating: 4.5,
+        legacyTeachingRating: 5,
+        legacyMarksRating: 2,
+        legacyBehaviourRating: 3,
+      },
+    ]);
+    const list = await call(alice, "get", "/v2/faculty/{facultyId}/reviews", {
+      path: "/v2/faculty/f-old/reviews",
     });
-    await db.insert(reviews).values({
-      id: "r-legacy",
-      universityId: "kiit",
-      userId: bobRow.id,
-      facultyId: "f-legacy",
-      rating: 3.5,
-      feedback: "From v1.",
-      legacyTeachingRating: 4,
-      legacyBehaviourRating: 3,
-      legacyMarksRating: 3.5,
-      status: "published",
+    expect(list.problems).toEqual([]);
+    const { items } = list.body as { items: { id: string }[] };
+    expect(items.find(({ id }) => id === "r-old1")).toMatchObject({
+      rating: 4,
+      criteria: stars(4),
     });
-    const res = await call(alice, "get", "/v2/faculty/{facultyId}/reviews", {
-      path: "/v2/faculty/f-legacy/reviews",
+    expect(items.find(({ id }) => id === "r-old2")).toMatchObject({
+      rating: 4.5,
+      criteria: { teaching: 5, grading: 2, approachability: 3, attendance: 5 },
     });
-    expect(res.problems).toEqual([]);
-    const [review] = (res.body as { items: Record<string, unknown>[] }).items;
-    expect(review).toMatchObject({ id: "r-legacy", rating: 3.5 });
-    expect(review).not.toHaveProperty("criteria");
-    expect(review).not.toHaveProperty("course");
+
+    // The migration computes the averages of teachers already in the database.
+    const migration = readFileSync(
+      "migrations/0005_four_star_ratings.sql",
+      "utf8",
+    );
+    await env.DB.execute(migration);
+    const averages = async () => {
+      const { body, problems } = await call(
+        alice,
+        "get",
+        "/v2/faculty/{facultyId}",
+        { path: "/v2/faculty/f-old" },
+      );
+      expect(problems).toEqual([]);
+      return (body as { criteriaAverages: unknown }).criteriaAverages;
+    };
+    expect(await averages()).toEqual({
+      teaching: 4.5,
+      grading: 3,
+      approachability: 3.5,
+      attendance: 4.25,
+    });
+
+    // A new review mixes in, and a text edit leaves an old rating alone.
+    await create(raters[2], {
+      facultyId: "f-old",
+      feedback: "New.",
+      criteria: { teaching: 3, grading: 3, approachability: 5, attendance: 1 },
+    });
+    const text = await edit(raters[1], "r-old2", { feedback: "Still old." });
+    expect(text.body).toMatchObject({ rating: 4.5, criteria: { grading: 2 } });
+    expect(await averages()).toEqual({
+      teaching: 4,
+      grading: 3,
+      approachability: 4,
+      attendance: 3.17,
+    });
+    expect(await facultyRow("f-old")).toMatchObject({ avgRating: 3.83 });
+
+    const starred = await edit(raters[0], "r-old1", { criteria: stars(1) });
+    expect(starred.body).toMatchObject({ rating: 1, criteria: stars(1) });
+    expect(await facultyRow("f-old")).toMatchObject({ avgRating: 2.83 });
   });
 });
