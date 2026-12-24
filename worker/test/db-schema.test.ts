@@ -111,6 +111,7 @@ describe("database schema", () => {
         "blocks",
         "devices",
         "notification_jobs",
+        "firebase_deletions",
         "feedback",
         "bookmarks",
         "faculty_reactions",

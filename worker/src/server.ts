@@ -2,12 +2,15 @@ import { serve } from "@hono/node-server";
 import { databaseUrl, envFromProcess, optional } from "./config";
 import { applyMigrations, createDb, openDatabase } from "./db/client";
 import { createApp } from "./index";
+import { runFirebaseDeletions } from "./jobs/firebase-deletions";
 import { runModeration } from "./jobs/moderation";
 import { runNotifications } from "./jobs/notify";
 import { runReputation } from "./jobs/reputation";
 import { createSummaryJob } from "./jobs/summaries";
 import { runTrending } from "./jobs/trending";
-import { createFcm, type PushSender, parseServiceAccount } from "./lib/fcm";
+import { createFcm } from "./lib/fcm";
+import { createFirebaseUserDeleter } from "./lib/firebase-users";
+import { parseServiceAccount, type ServiceAccount } from "./lib/google-access";
 import { ollamaModerator } from "./lib/moderation";
 import { ollamaSummarizer } from "./lib/summary";
 
@@ -50,15 +53,15 @@ if (ollamaUrl) {
 }
 
 // The API works without notifications, so a bad key doesn't stop the server.
-let sendPush: PushSender | undefined;
+let googleKey: ServiceAccount | undefined;
 let pushOff = "FCM_SERVICE_ACCOUNT_BASE64 is not set.";
 try {
   const key = optional(vars.FCM_SERVICE_ACCOUNT_BASE64);
-  if (key) sendPush = createFcm(parseServiceAccount(key));
+  if (key) googleKey = parseServiceAccount(key);
 } catch (error) {
   pushOff = `FCM_SERVICE_ACCOUNT_BASE64: ${(error as Error).message}`;
 }
-if (!sendPush) {
+if (!googleKey) {
   console.log(
     JSON.stringify({
       level: "warn",
@@ -67,9 +70,19 @@ if (!sendPush) {
     }),
   );
 }
-void runNotifications(createDb(db), sendPush, {
+void runNotifications(createDb(db), googleKey && createFcm(googleKey), {
   moderated: ollamaUrl !== undefined,
 });
+
+// Only on production. Staging signs in with the same Firebase project, so there
+// it would remove the live app's sign-in too.
+if (optional(vars.DELETE_FIREBASE_USERS) === "true" && googleKey) {
+  void runFirebaseDeletions(createDb(db), createFirebaseUserDeleter(googleKey));
+} else {
+  console.log(
+    JSON.stringify({ level: "warn", event: "firebase_deletion_off" }),
+  );
+}
 
 void runReputation(createDb(db));
 void runTrending(createDb(db));

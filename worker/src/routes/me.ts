@@ -7,7 +7,7 @@ import {
 } from "unique-names-generator";
 import { z } from "zod";
 import { createDb } from "../db/client";
-import { devices, reviews, users } from "../db/schema";
+import { devices, firebaseDeletions, reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
 import { deleteAccount } from "../lib/delete-account";
 import { invalidCursor, pageQuery } from "../lib/pagination";
@@ -59,19 +59,23 @@ me.put("/", async (c) => {
   const { uid, email, name, picture } = c.get("firebaseUser");
   const universityId = c.get("university").id;
   const db = createDb(c.env.DB);
-  const [created] = await db
-    .insert(users)
-    .values({
-      id: crypto.randomUUID(),
-      universityId,
-      firebaseUid: uid,
-      name: name ?? email.slice(0, email.lastIndexOf("@")),
-      anonName: anonName(),
-      email,
-      photoUrl: picture?.startsWith("https://") ? picture : null,
-    })
-    .onConflictDoNothing({ target: users.firebaseUid })
-    .returning();
+  const [, [created]] = await db.batch([
+    // Signing up again after deleting the account keeps the sign-in record.
+    db.delete(firebaseDeletions).where(eq(firebaseDeletions.uid, uid)),
+    db
+      .insert(users)
+      .values({
+        id: crypto.randomUUID(),
+        universityId,
+        firebaseUid: uid,
+        name: name ?? email.slice(0, email.lastIndexOf("@")),
+        anonName: anonName(),
+        email,
+        photoUrl: picture?.startsWith("https://") ? picture : null,
+      })
+      .onConflictDoNothing({ target: users.firebaseUid })
+      .returning(),
+  ]);
   if (created) return c.json(await toAccount(c, created), 201);
 
   // A concurrent PUT won the insert, or this uid belongs to another university.

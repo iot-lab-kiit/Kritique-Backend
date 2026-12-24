@@ -38,6 +38,7 @@ the real server.
 | `OLLAMA_URL` | unset | Ollama server for the AI check, e.g. `http://127.0.0.1:11434` (`docs/moderation-model.md`). Without it, checks wait in the queue |
 | `AI_SUMMARIES` | unset | `true` writes and shows AI summaries of reviews (`docs/ai-summaries.md`). Needs `OLLAMA_URL` |
 | `FCM_SERVICE_ACCOUNT_BASE64` | unset | Secret. Turns on push notifications: the base64 of a service account key (below) |
+| `DELETE_FIREBASE_USERS` | unset | `true` also deletes the Firebase sign-in (name, email, photo) of deleted accounts, with the key above. Production only: staging shares the Firebase project with the live app. While off, the deletions wait |
 | `ANDROID_TEST_CERT_SHA256` | unset | Staging only. Fingerprints of debug keys whose builds may open shared links, separated by commas. Get yours with `./gradlew signingReport` in the app repo |
 | `APPLE_APP_ID` | unset | `<team ID>.<bundle ID>` of the iOS app. Without it, `apple-app-site-association` answers `404` |
 
@@ -50,14 +51,17 @@ proxy's address. Name a header the proxy always overwrites, or callers can fake 
 ### Push notifications
 
 1. In Google Cloud, in the **same project the app uses for Firebase**, enable the Firebase Cloud
-   Messaging API. Create a service account with only the role **Firebase Cloud Messaging API Admin**,
+   Messaging API. Create a service account with the role **Firebase Cloud Messaging API Admin**,
    then create a JSON key for it.
+   On production, also give it the role **Firebase Authentication Admin**, which deleting accounts
+   needs. Never on staging.
 2. Copy the key as one line: `base64 < key.json | tr -d '\n'`. On a Mac, add `| pbcopy`.
 3. Put it in `FCM_SERVICE_ACCOUNT_BASE64` where the server gets its settings (Dokploy: **Environment**),
    deploy, and delete the file. Never commit it or paste it in an issue or chat.
 
 The log shows `notifications_off` with the reason when it is missing or unreadable, and
-`notification_failed` when Google refuses a push. Without the key, queued notifications are dropped
+`notification_failed` when Google refuses a push. `firebase_deletion_failed` means the key
+can't delete sign-ins, usually because of the missing role. Those deletions are tried again until they work. Without the key, queued notifications are dropped
 after a day.
 
 ## Docker

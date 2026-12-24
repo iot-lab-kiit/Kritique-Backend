@@ -13,6 +13,7 @@ import { requestId } from "./middleware/request-id";
 import { tenant, termsGate } from "./middleware/tenant";
 import blocks from "./routes/blocks";
 import bookmarks from "./routes/bookmarks";
+import deleteAccountPage from "./routes/delete-account";
 import faculty from "./routes/faculty";
 import facultySuggestions, {
   adminFacultySuggestions,
@@ -54,6 +55,8 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/.well-known", wellKnown);
   app.use("/f/*", addressLimit);
   app.route("/f", share);
+  app.use("/delete-account", addressLimit);
+  app.route("/delete-account", deleteAccountPage);
 
   app.use("/v2/*", addressLimit);
   app.route("/v2/universities", universities);
