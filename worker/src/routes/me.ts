@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import {
   adjectives,
@@ -7,7 +7,7 @@ import {
 } from "unique-names-generator";
 import { z } from "zod";
 import { createDb } from "../db/client";
-import { reviews, users } from "../db/schema";
+import { devices, reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
 import { deleteAccount } from "../lib/delete-account";
 import { invalidCursor, pageQuery } from "../lib/pagination";
@@ -124,6 +124,102 @@ me.post(
       .where(scoped(users, c.get("university").id, eq(users.id, account.id)))
       .returning();
     return c.json(toAccount(c, updated));
+  },
+);
+
+const MAX_DEVICES = 10;
+const deviceBody = validate(
+  "json",
+  z.strictObject({ token: z.string().min(1).max(4096) }),
+);
+
+// A token belongs to one phone, so it moves to whoever registered it last.
+me.put("/devices", deviceBody, async (c) => {
+  const account = c.get("account");
+  // The spec has no 404 here; a device needs an account row to belong to.
+  if (!account) {
+    return apiError(
+      c,
+      403,
+      "FORBIDDEN",
+      "Create the account with PUT /v2/me first.",
+    );
+  }
+  const owner = {
+    universityId: c.get("university").id,
+    userId: account.id,
+    updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+  };
+  const db = createDb(c.env.DB);
+  await db.batch([
+    db
+      .insert(devices)
+      .values({ token: c.req.valid("json").token, ...owner })
+      .onConflictDoUpdate({ target: devices.token, set: owner }),
+    // Keeps the most recently registered ones.
+    db.run(sql`
+      delete from devices where user_id = ${account.id} and token not in (
+        select token from devices where user_id = ${account.id}
+        order by updated_at desc, rowid desc limit ${MAX_DEVICES})`),
+  ]);
+  return c.body(null, 204);
+});
+
+me.delete("/devices", deviceBody, async (c) => {
+  const account = c.get("account");
+  if (account) {
+    await createDb(c.env.DB)
+      .delete(devices)
+      .where(
+        and(
+          eq(devices.token, c.req.valid("json").token),
+          eq(devices.userId, account.id),
+        ),
+      );
+  }
+  return c.body(null, 204);
+});
+
+const toPreferences = (account: Account) => ({
+  replies: account.notifyReplies,
+  upvotes: account.notifyUpvotes,
+  bookmarks: account.notifyBookmarks,
+});
+
+me.get("/notification-preferences", (c) => {
+  const account = c.get("account");
+  return account ? c.json(toPreferences(account)) : accountRequired(c);
+});
+
+me.patch(
+  "/notification-preferences",
+  validate(
+    "json",
+    z
+      .strictObject({
+        replies: z.boolean(),
+        upvotes: z.boolean(),
+        bookmarks: z.boolean(),
+      })
+      .partial()
+      .refine((body) => Object.keys(body).length > 0),
+  ),
+  async (c) => {
+    const account = c.get("account");
+    if (!account) return accountRequired(c);
+    const { replies, upvotes, bookmarks } = c.req.valid("json");
+    const [updated] = await createDb(c.env.DB)
+      .update(users)
+      .set({
+        // Fields left out are undefined, which Drizzle skips.
+        notifyReplies: replies,
+        notifyUpvotes: upvotes,
+        notifyBookmarks: bookmarks,
+        updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      })
+      .where(scoped(users, c.get("university").id, eq(users.id, account.id)))
+      .returning();
+    return c.json(toPreferences(updated));
   },
 );
 

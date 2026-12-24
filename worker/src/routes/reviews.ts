@@ -6,6 +6,7 @@ import { FACULTY_STATS } from "../db/faculty-stats";
 import { faculty, reviews, users, votes } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
 import { enqueueModeration } from "../lib/moderation";
+import { enqueueBookmarkNotifications } from "../lib/notifications";
 import {
   decodeCursor,
   invalidCursor,
@@ -188,6 +189,7 @@ export async function insertReview(
       .returning(),
     refreshFacultyStats(db, input.universityId, input.facultyId),
     enqueueModeration(db, "review", input.id),
+    enqueueBookmarkNotifications(db, input.id),
   ]);
 
   if (!review) {

@@ -37,12 +37,26 @@ the real server.
 | `APP_CHECK_PROJECT_NUMBER` | unset | Turns on App Check for this Firebase project **number** (not ID). Set it only after an app version that sends App Check tokens has replaced the old ones, or older apps stop working |
 | `OLLAMA_URL` | unset | Ollama server for the AI check, e.g. `http://127.0.0.1:11434` (`docs/moderation-model.md`). Without it, checks wait in the queue |
 | `AI_SUMMARIES` | unset | `true` writes and shows AI summaries of reviews (`docs/ai-summaries.md`). Needs `OLLAMA_URL` |
+| `FCM_SERVICE_ACCOUNT_BASE64` | unset | Secret. Turns on push notifications: the base64 of a service account key (below) |
 
 Empty values count as unset. Rate limits live in process memory, so they apply per container. The
 budgets are in `src/lib/rate-limit.ts`.
 
 Without `CLIENT_IP_HEADER`, only signed-in users are limited, because every caller would share the
 proxy's address. Name a header the proxy always overwrites, or callers can fake their address.
+
+### Push notifications
+
+1. In Google Cloud, in the **same project the app uses for Firebase**, enable the Firebase Cloud
+   Messaging API. Create a service account with only the role **Firebase Cloud Messaging API Admin**,
+   then create a JSON key for it.
+2. Copy the key as one line: `base64 < key.json | tr -d '\n'`. On a Mac, add `| pbcopy`.
+3. Put it in `FCM_SERVICE_ACCOUNT_BASE64` where the server gets its settings (Dokploy: **Environment**),
+   deploy, and delete the file. Never commit it or paste it in an issue or chat.
+
+The log shows `notifications_off` with the reason when it is missing or unreadable, and
+`notification_failed` when Google refuses a push. Without the key, queued notifications are dropped
+after a day.
 
 ## Docker
 
