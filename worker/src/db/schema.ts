@@ -137,6 +137,48 @@ export const faculty = sqliteTable(
   ],
 );
 
+// Missing faculty members students ask for. An admin's approval adds one to
+// `faculty`. `name_key` is the name as compared for duplicates.
+export const facultySuggestions = sqliteTable(
+  "faculty_suggestions",
+  {
+    id: id(),
+    universityId: universityId(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    department: text("department"),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    // Plain ids, so the record outlives the admin and the faculty member.
+    facultyId: text("faculty_id"),
+    decidedBy: text("decided_by"),
+    decidedAt: text("decided_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("faculty_suggestions_pending_unique")
+      .on(t.universityId, t.nameKey)
+      .where(sql`status = 'pending'`),
+    index("faculty_suggestions_list_idx").on(
+      t.universityId,
+      t.status,
+      t.createdAt,
+      t.id,
+    ),
+    index("faculty_suggestions_user_idx").on(t.userId, t.createdAt),
+    foreignKey({
+      columns: [t.universityId, t.userId],
+      foreignColumns: [users.universityId, users.id],
+    }).onDelete("cascade"),
+    check(
+      "faculty_suggestions_status_check",
+      sql`${t.status} in ('pending','approved','rejected')`,
+    ),
+  ],
+);
+
 const moderationStatuses = [
   "pending",
   "published",
