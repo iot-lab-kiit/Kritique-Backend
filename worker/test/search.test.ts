@@ -119,7 +119,7 @@ describe("searchFaculty", () => {
   it("rejects bad queries and another sort's cursor", async () => {
     expect((await search({ q: "   " })).status).toBe(400);
     expect((await search({ q: "a".repeat(101) })).status).toBe(400);
-    expect((await search({ q: "ash", sort: "trending" })).status).toBe(400);
+    expect((await search({ q: "ash", sort: "newest" })).status).toBe(400);
     const { nextCursor } = await search({ q: "ash", limit: "1" });
     expect(
       (await search({ q: "ash", sort: "reviews", cursor: nextCursor ?? "" }))

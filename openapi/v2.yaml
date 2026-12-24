@@ -559,8 +559,7 @@ paths:
         appears in the name or department. When nothing matches exactly, names
         with small spelling mistakes are returned instead. Without `q`, returns
         all faculty, so the whole list can be filtered and sorted. Course
-        matching and the trending sort are not available yet; `sort=trending`
-        returns 400.
+        matching is not available yet.
       parameters:
         - $ref: '#/components/parameters/SearchQuery'
         - $ref: '#/components/parameters/Department'
@@ -2405,7 +2404,10 @@ components:
     FacultySort:
       name: sort
       in: query
-      description: 'Order matching faculty by rating, review count or trending score.'
+      description: >-
+        Order matching faculty by rating, review count or recent activity.
+        `trending` puts teachers with the most new reviews and votes first,
+        good or bad. It is updated every 15 minutes.
       required: false
       schema:
         type: string

@@ -1,0 +1,1 @@
+ALTER TABLE `faculty` ADD `trending_score` real DEFAULT 0 NOT NULL;
