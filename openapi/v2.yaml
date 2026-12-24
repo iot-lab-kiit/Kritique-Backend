@@ -50,7 +50,7 @@ paths:
         - Health
       operationId: getHealth
       summary: Check service liveness
-      description: Checks whether the Worker can serve requests.
+      description: Checks whether the server can serve requests.
       security: []
       parameters:
         - $ref: '#/components/parameters/RequestId'
@@ -74,7 +74,7 @@ paths:
         - Health
       operationId: getReadiness
       summary: Check service readiness
-      description: Checks whether the Worker can reach D1.
+      description: Checks whether the server can reach its database.
       security: []
       parameters:
         - $ref: '#/components/parameters/RequestId'

@@ -64,7 +64,7 @@ npm start
 
 The image is based on `oven/bun:1`, which has no Node.js, so it starts the server with
 `bun index.ts` (Bun runs TypeScript natively) instead of the `start` script. This is the path
-for Docker-based deploys such as Dokploy.
+for Docker-based deploys such as the VPS staging stack (`docs/staging.md`).
 
 ```bash
 docker build -t kritique-backend .

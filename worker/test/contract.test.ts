@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import app from "../src/index";
 import {
   checkResponse,
   checkSchema,
   concretePath,
   operations,
 } from "./contract";
-import { applyTestMigrations, fetchApp } from "./env";
+import { applyTestMigrations, env, fetchApp } from "./env";
 
 const origin = "https://contract.test";
 const fetchWorker = (path: string, init?: RequestInit) =>
@@ -68,6 +69,28 @@ describe("v2 contract", () => {
     const res = await fetchWorker("/healthz");
     expect(res.status).toBe(200);
     expect((await checkResponse(res, "get", "/healthz")).problems).toEqual([]);
+  });
+
+  it("getReadiness: database reachable", async () => {
+    const res = await fetchWorker("/readyz");
+    expect(res.status).toBe(200);
+    const { problems, body } = await checkResponse(res, "get", "/readyz");
+    expect(problems).toEqual([]);
+    expect(body).toEqual({ status: "ok" });
+  });
+
+  it("getReadiness: database unreachable", async () => {
+    const broken = {
+      ...env,
+      DB: {
+        execute: () => Promise.reject(new Error("down")),
+      } as unknown as typeof env.DB,
+    };
+    const res = await app.fetch(new Request(`${origin}/readyz`), broken);
+    expect(res.status).toBe(503);
+    const { problems, body } = await checkResponse(res, "get", "/readyz");
+    expect(problems).toEqual([]);
+    expect(body).toMatchObject({ error: { code: "SERVICE_UNAVAILABLE" } });
   });
 
   it("listUniversities: success page", async () => {

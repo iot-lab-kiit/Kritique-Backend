@@ -1,7 +1,8 @@
 # Kritique v2 API
 
 Hono on Node with SQLite through libSQL, shipped as a Docker image. Dev and staging run on the
-team VPS through Dokploy; production runs on Render (#106, #35).
+team VPS with Docker Compose (`deploy/compose.staging.yaml`, see `docs/staging.md`); production
+runs on Render (#106, #35).
 
 ## Local development
 
@@ -43,7 +44,7 @@ docker run -d -p 8080:8080 -v kritique-data:/data -e FIREBASE_PROJECT_ID=... kri
 
 The image runs as the non-root `node` user, applies pending migrations on start, keeps the SQLite
 file on the `/data` volume, and has a `HEALTHCHECK` on `/healthz`. Mount `/data` on persistent
-storage (a Dokploy volume). With a remote libSQL database, set `DATABASE_URL` and
+storage (a named Docker volume). With a remote libSQL database, set `DATABASE_URL` and
 `DATABASE_AUTH_TOKEN` and no volume is needed. CI boots the image and scans it with Trivy.
 
 ## Database and checks
