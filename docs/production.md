@@ -63,6 +63,21 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/v2/me    # 401
 
 **Logs → backup** should show `backup ok` and `off-site ok`. Add an external uptime check on `/readyz`.
 
+## Account deletion
+
+Google Play needs a public page about deleting accounts: `https://<domain>/delete-account`. Enter it in Play Console → **App content** → **Data safety**, as the link for deleting an account.
+
+Deleting an account also deletes its Firebase sign-in. That needs `FCM_SERVICE_ACCOUNT_BASE64` with the **Firebase Authentication Admin** role (`worker/README.md`). Until the key is there, the log shows `firebase_deletion_off` and those deletions wait.
+
+**Requests by email.** The page promises deletion within 30 days. Act only on emails that really come from the student's university address, because anyone can type a name. In the `api` service's terminal:
+
+```sh
+node dist/delete-account.js student@kiit.ac.in          # shows what it found
+node dist/delete-account.js student@kiit.ac.in --yes    # deletes it, can't be undone
+```
+
+If they also want their reviews gone, add `--with-reviews`. It has to be in the same command: afterwards nobody can tell which reviews were theirs. Then reply that it is done.
+
 ## 2. Backups
 
 Every backup is a consistent snapshot. It is checked for damage, copied off-site, downloaded again and compared. Copies stay 14 days on the server and 30 days off-site, and old ones are removed only after a new one has passed.

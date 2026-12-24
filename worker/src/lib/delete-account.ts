@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { createDb } from "../db/client";
+import { replies, reviews, users } from "../db/schema";
+import { refreshFacultyStats } from "../routes/reviews";
 import { removeVoterFromKarma } from "./reputation";
 
 type Db = ReturnType<typeof createDb>;
@@ -51,6 +53,44 @@ export async function deleteAccount(db: Db, userId: string) {
       where id in
         (select faculty_id from faculty_reactions where user_id = ${userId})`),
     removeVoterFromKarma(db, userId),
+    db.run(sql`
+      insert into firebase_deletions (uid)
+      select firebase_uid from users where id = ${userId}
+      on conflict do nothing`),
     db.run(sql`delete from users where id = ${userId}`),
+  ]);
+}
+
+/**
+ * Accounts with this email, and what they wrote. Someone whose sign-in was
+ * recreated can have more than one.
+ */
+export async function findByEmail(db: Db, email: string) {
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(sql`lower(${users.email})`, email.trim().toLowerCase()));
+  const userIds = rows.map(({ id }) => id);
+  return {
+    userIds,
+    reviews: await db.$count(reviews, inArray(reviews.userId, userIds)),
+    replies: await db.$count(replies, inArray(replies.userId, userIds)),
+  };
+}
+
+/** Deletes a student's reviews, for those who ask for it with their account. */
+export async function deleteReviews(db: Db, userId: string) {
+  const written = await db
+    .select({
+      universityId: reviews.universityId,
+      facultyId: reviews.facultyId,
+    })
+    .from(reviews)
+    .where(eq(reviews.userId, userId));
+  await db.batch([
+    db.delete(reviews).where(eq(reviews.userId, userId)),
+    ...written.map(({ universityId, facultyId }) =>
+      refreshFacultyStats(db, universityId, facultyId),
+    ),
   ]);
 }

@@ -507,6 +507,14 @@ export const devices = sqliteTable(
   ],
 );
 
+// Firebase sign-in records of deleted accounts, until src/jobs/firebase-deletions.ts
+// has deleted them.
+export const firebaseDeletions = sqliteTable("firebase_deletions", {
+  uid: text("uid").primaryKey(),
+  attempts: count("attempts"),
+  runAt: text("run_at").notNull().default(utcNow),
+});
+
 // Push notifications waiting to be sent (src/jobs/notify.ts). One row per
 // recipient, type and target, so activity in the meantime joins it. The target
 // is the recipient's review (`reply`, `upvote`) or a saved teacher (`bookmark`).

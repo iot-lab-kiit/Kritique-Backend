@@ -23,12 +23,8 @@ import {
 } from "../src/db/schema";
 import { moderateNext } from "../src/jobs/moderation";
 import { dropStale, notifyNext } from "../src/jobs/notify";
-import {
-  createFcm,
-  type Push,
-  type PushSender,
-  parseServiceAccount,
-} from "../src/lib/fcm";
+import { createFcm, type Push, type PushSender } from "../src/lib/fcm";
+import { parseServiceAccount } from "../src/lib/google-access";
 import { applyTestMigrations, env } from "./env";
 import { call, stars, type TestUser } from "./helpers";
 

@@ -1,16 +1,8 @@
-import { importPKCS8, SignJWT } from "jose";
-import { z } from "zod";
-
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
-const TIMEOUT_MS = 10_000;
-
-const serviceAccount = z.object({
-  project_id: z.string().min(1),
-  client_email: z.string().min(1),
-  private_key: z.string().includes("PRIVATE KEY"),
-});
-export type ServiceAccount = z.infer<typeof serviceAccount>;
+import {
+  createGoogleAccess,
+  GOOGLE_TIMEOUT_MS,
+  type ServiceAccount,
+} from "./google-access";
 
 export type Push = {
   title: string;
@@ -28,18 +20,6 @@ export type Push = {
  * trying again later could help.
  */
 export type PushSender = (token: string, push: Push) => Promise<boolean>;
-
-/** Reads the base64 of a service account's JSON key file. */
-export function parseServiceAccount(base64: string): ServiceAccount {
-  try {
-    return serviceAccount.parse(
-      JSON.parse(Buffer.from(base64, "base64").toString("utf8")),
-    );
-  } catch {
-    // The original error could quote part of the key.
-    throw new Error("It must be the base64 of a service account JSON file.");
-  }
-}
 
 type FcmError = {
   error?: {
@@ -70,47 +50,10 @@ function isDeadToken(status: number, { error }: FcmError) {
 
 /** Sends through the FCM HTTP v1 API. */
 export function createFcm(account: ServiceAccount): PushSender {
-  // The promise is kept, so phones sent to at the same time share one sign-in.
-  let access: Promise<string> | undefined;
-  let expiresAt = 0;
-
-  async function signIn() {
-    const key = await importPKCS8(account.private_key, "RS256");
-    const assertion = await new SignJWT({ scope: SCOPE })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuer(account.client_email)
-      .setAudience(TOKEN_URL)
-      .setIssuedAt()
-      .setExpirationTime("1h")
-      .sign(key);
-    const res = await fetch(TOKEN_URL, {
-      method: "POST",
-      body: new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion,
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) throw new Error(`Google sign-in answered ${res.status}`);
-    const { access_token, expires_in } = (await res.json()) as {
-      access_token: string;
-      expires_in: number;
-    };
-    // Renewed a minute early.
-    expiresAt = Date.now() + (expires_in - 60) * 1000;
-    return access_token;
-  }
-
-  function accessToken() {
-    if (!access || expiresAt <= Date.now()) {
-      expiresAt = Number.POSITIVE_INFINITY;
-      access = signIn().catch((error) => {
-        access = undefined;
-        throw error;
-      });
-    }
-    return access;
-  }
+  const access = createGoogleAccess(
+    account,
+    "https://www.googleapis.com/auth/firebase.messaging",
+  );
 
   return async (token, { title, body, channel, tag, data }) => {
     const res = await fetch(
@@ -118,7 +61,7 @@ export function createFcm(account: ServiceAccount): PushSender {
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${await accessToken()}`,
+          Authorization: `Bearer ${await access.token()}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -132,11 +75,11 @@ export function createFcm(account: ServiceAccount): PushSender {
             },
           },
         }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
       },
     );
     if (res.ok) return true;
-    if (res.status === 401) access = undefined;
+    if (res.status === 401) access.reset();
     const failure = (await res.json().catch(() => ({}))) as FcmError;
     if (isDeadToken(res.status, failure)) return false;
     const code =

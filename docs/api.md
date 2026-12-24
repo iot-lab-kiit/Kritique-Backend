@@ -57,7 +57,7 @@ No sign-in.
 |---|---|
 | `GET /v2/me` | The caller's account. `404` until it is created. |
 | `PUT /v2/me` | Creates the account (`201`), or returns the existing one (`200`). No body. |
-| `DELETE /v2/me` | Deletes the account. Its reviews stay, shown as "Deleted student". Everything else is deleted. |
+| `DELETE /v2/me` | Deletes the account. Its reviews stay, shown as "Deleted student". Everything else is deleted. On production this includes the Firebase sign-in, so sign out afterwards. |
 | `POST /v2/me/terms` | Accepts the terms. Body: `termsVersion`. |
 | `GET /v2/me/reviews` | The caller's own reviews in every status, including hidden ones. Paged. |
 
@@ -249,6 +249,8 @@ To share a teacher, the app sends `https://<server>/f/<facultyId>`. These addres
 - `/f/{facultyId}` is a small web page for people without the app: the teacher's name, university and rating, and a Google Play link. It never shows reviews, and search engines are told not to list it.
 - `/.well-known/assetlinks.json` lets the Android app from Google Play open `/f/` links directly. Debug builds need their key in `ANDROID_TEST_CERT_SHA256` ([settings](../worker/README.md#configuration)).
 - `/.well-known/apple-app-site-association` does the same on iOS, and answers `404` until `APPLE_APP_ID` is set.
+
+`/delete-account` is the page Google Play links to: how to delete an account, with or without the app, and what is kept. The app can link to it too.
 
 The app's link filter must name the same server. A link shared from staging doesn't work on production.
 

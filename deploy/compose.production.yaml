@@ -31,6 +31,9 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-}
       AI_SUMMARIES: ${AI_SUMMARIES:-}
       FCM_SERVICE_ACCOUNT_BASE64: ${FCM_SERVICE_ACCOUNT_BASE64:-}
+      # Deleting an account also deletes its Firebase sign-in. Never on staging,
+      # which shares the Firebase project with the live app.
+      DELETE_FIREBASE_USERS: "true"
       APPLE_APP_ID: ${APPLE_APP_ID:-}
     volumes: [prod-data:/data]
     # Swaps in a database prepared by `kritique-backup restore` before the server
