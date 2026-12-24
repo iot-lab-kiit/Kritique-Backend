@@ -18,7 +18,9 @@ export function renderPage(
   },
 ) {
   const { title, description, body, status = 200, centered = false } = options;
-  c.header("Cache-Control", "public, max-age=300");
+  // `no-transform` stops Cloudflare from hiding the support email behind a
+  // script, which the policy below blocks.
+  c.header("Cache-Control", "public, max-age=300, no-transform");
   // Pages have no scripts, images or forms, so nothing else may load.
   c.header(
     "Content-Security-Policy",

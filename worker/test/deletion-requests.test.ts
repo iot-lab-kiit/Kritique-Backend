@@ -159,6 +159,8 @@ describe("/delete-account", () => {
     const res = await fetchApp("https://api.test/delete-account");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toMatch(/^text\/html/);
+    // Without it, Cloudflare replaces the email address.
+    expect(res.headers.get("Cache-Control")).toContain("no-transform");
     const body = await res.text();
     for (const text of [
       "Kritique",
