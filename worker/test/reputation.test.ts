@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDb } from "../src/db/client";
 import { faculty, replies, reviews, users, votes } from "../src/db/schema";
 import { moderateNext } from "../src/jobs/moderation";
-import { badgeProgress, recomputeKarma } from "../src/lib/reputation";
+import { badgeProgress, recomputeKarma, toAuthor } from "../src/lib/reputation";
 import { applyTestMigrations, env } from "./env";
 import { call, stars, type TestUser } from "./helpers";
 
@@ -58,6 +58,18 @@ beforeEach(async () => {
   );
 });
 
+const noCounts = {
+  reviewer: 0,
+  helpful: 0,
+  supporter: 0,
+  pioneer: 0,
+  detailed: 0,
+  regular: 0,
+  favourite: 0,
+  conversation: 0,
+  guide: 0,
+};
+
 describe("badges", () => {
   const mine = async (id: string) => {
     const me = await call(as(id), "get", "/v2/me");
@@ -75,12 +87,7 @@ describe("badges", () => {
 
   it("have three levels and show what the next one needs", () => {
     const helpful = (count: number) =>
-      badgeProgress({
-        reviewer: 0,
-        helpful: count,
-        supporter: 0,
-        pioneer: 0,
-      })[1];
+      badgeProgress({ ...noCounts, helpful: count })[1];
     const steps = [0, 4, 5, 24, 25, 99, 100].map(helpful);
     expect(steps.map(({ level }) => level)).toEqual([0, 0, 1, 1, 2, 2, 3]);
     expect(steps.map(({ next }) => next)).toEqual([
@@ -100,6 +107,7 @@ describe("badges", () => {
     const badges = [
       { type: "helpful", level: 1 },
       { type: "pioneer", level: 1 },
+      { type: "favourite", level: 1 },
     ];
     const author = { id: "a0", anonName: "Anon a0", badges };
 
@@ -126,7 +134,7 @@ describe("badges", () => {
       (edited.body as Item).author,
     ]).toEqual([author, author, author, author]);
 
-    expect(await mine("a0")).toEqual({
+    expect(await mine("a0")).toMatchObject({
       reviewer: { level: 0, count: 1, next: 3 },
       helpful: { level: 1, count: 5, next: 25 },
       supporter: { level: 0, count: 0, next: 5 },
@@ -175,6 +183,66 @@ describe("badges", () => {
     await at("a1-f-0", "2026-01-01T00:00:00.000Z");
     expect((await mine("a0")).pioneer.count).toBe(0);
     expect((await mine("a1")).pioneer.count).toBe(1);
+  });
+
+  it("put the highest level first", () => {
+    const counts = { ...noCounts, reviewer: 3, pioneer: 10, guide: 10 };
+    expect(toAuthor("x", { anonName: "X", ...counts }).badges).toEqual([
+      { type: "pioneer", level: 3 },
+      { type: "guide", level: 2 },
+      { type: "reviewer", level: 1 },
+    ]);
+  });
+
+  it("count long reviews, named courses and months", async () => {
+    for (const f of FACULTY) await addReview("a0", f);
+    const set = (f: string, values: Partial<typeof reviews.$inferInsert>) =>
+      db
+        .update(reviews)
+        .set(values)
+        .where(eq(reviews.id, `a0-${f}`));
+    await set("f-0", {
+      feedback: "x".repeat(150),
+      course: "Algebra",
+      createdAt: "2026-01-31T23:59:59.000Z",
+    });
+    await set("f-1", {
+      feedback: `${"x".repeat(149)}   `,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    await set("f-2", {
+      feedback: "x".repeat(300),
+      course: "Physics",
+      createdAt: "2026-02-01T00:00:00.000Z",
+    });
+    await set("f-3", {
+      feedback: "x".repeat(300),
+      course: "Hidden",
+      createdAt: "2026-03-01T00:00:00.000Z",
+      status: "hidden",
+    });
+    expect(await mine("a0")).toMatchObject({
+      detailed: { count: 2 },
+      guide: { count: 2 },
+      regular: { count: 2 },
+    });
+  });
+
+  it("count the best review's votes and the different repliers", async () => {
+    await addReview("a0", "f-0");
+    await addReview("a0", "f-1");
+    expect((await mine("a0")).favourite.count).toBe(0);
+    await vote("v0", "a0-f-0", -1);
+    await vote("v0", "a0-f-1", -1);
+    expect((await mine("a0")).favourite.count).toBe(0);
+    for (const voter of VOTERS.slice(1, 5)) await vote(voter, "a0-f-1", 1);
+    expect((await mine("a0")).favourite.count).toBe(3);
+
+    await reply("v0", "a0-f-0");
+    await reply("v0", "a0-f-1");
+    await reply("v1", "a0-f-1");
+    await reply("a0", "a0-f-1");
+    expect((await mine("a0")).conversation.count).toBe(2);
   });
 
   it("aren't given to deleted students", async () => {

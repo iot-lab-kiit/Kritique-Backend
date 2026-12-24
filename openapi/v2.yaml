@@ -193,6 +193,26 @@ paths:
                     level: 0
                     count: 0
                     next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -257,6 +277,26 @@ paths:
                     level: 0
                     count: 0
                     next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -293,6 +333,26 @@ paths:
                     level: 0
                     count: 0
                     next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -394,6 +454,26 @@ paths:
                     level: 0
                     count: 0
                     next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -2903,12 +2983,21 @@ components:
         - helpful
         - supporter
         - pioneer
+        - detailed
+        - regular
+        - favourite
+        - conversation
+        - guide
       description: >-
         `reviewer` counts published reviews. `helpful` counts karma: upvotes
         minus downvotes on published reviews, where one voter counts for at
         most 1 a day and all voters together for 10. `supporter` counts other
         students’ reviews replied to. `pioneer` counts teachers they were the
-        first to review. More types may be added, so ignore unknown ones.
+        first to review. `detailed` counts published reviews of 150 characters
+        or more. `regular` counts months with a published review. `favourite`
+        is upvotes minus downvotes on their best review. `conversation` counts
+        students who replied to their reviews. `guide` counts published reviews
+        that name the course. More types may be added, so ignore unknown ones.
     Badge:
       type: object
       required:
@@ -2957,7 +3046,7 @@ components:
           type: string
         badges:
           type: array
-          description: Badges the author has earned. Empty without any.
+          description: Badges the author has earned, highest level first. Empty without any.
           items:
             $ref: '#/components/schemas/Badge'
       description: >-

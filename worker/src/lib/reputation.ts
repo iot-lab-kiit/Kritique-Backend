@@ -8,9 +8,21 @@ const BADGES = [
   { type: "helpful", levels: [5, 25, 100] },
   { type: "supporter", levels: [5, 20, 50] },
   { type: "pioneer", levels: [1, 5, 10] },
+  { type: "detailed", levels: [3, 10, 25] },
+  { type: "regular", levels: [3, 6, 12] },
+  { type: "favourite", levels: [5, 15, 40] },
+  { type: "conversation", levels: [5, 20, 50] },
+  { type: "guide", levels: [3, 10, 25] },
 ] as const;
 
+/** Characters that make a review count as detailed. */
+const DETAILED_LENGTH = 150;
+
 type BadgeCounts = Record<(typeof BADGES)[number]["type"], number>;
+const NO_COUNTS = Object.fromEntries(
+  BADGES.map(({ type }) => [type, 0]),
+) as BadgeCounts;
+
 export type AuthorRow = { anonName: string } & BadgeCounts;
 
 // The blank authors that account deletion leaves behind don't earn badges.
@@ -38,6 +50,26 @@ const authorColumns = {
       and not exists (select 1 from reviews be
         where be.faculty_id = br.faculty_id and be.status = 'published'
           and (be.created_at, be.id) < (br.created_at, br.id))`),
+  /** Published reviews with a long text. */
+  detailed: personCount(sql`select count(*) from reviews br
+    where br.user_id = users.id and br.status = 'published'
+      and length(trim(br.feedback)) >= ${DETAILED_LENGTH}`),
+  /** Months (UTC) in which they wrote a review that is published. */
+  regular: personCount(sql`select count(distinct substr(br.created_at, 1, 7))
+    from reviews br where br.user_id = users.id and br.status = 'published'`),
+  /** Upvotes minus downvotes on their best review. */
+  favourite: personCount(sql`
+    select max(0, coalesce(max(br.upvotes - br.downvotes), 0))
+    from reviews br where br.user_id = users.id and br.status = 'published'`),
+  /** Different students who replied to their reviews. */
+  conversation: personCount(sql`select count(distinct bp.user_id)
+    from reviews br join replies bp on bp.review_id = br.id
+    where br.user_id = users.id and br.status = 'published'
+      and bp.status = 'published' and bp.user_id <> users.id`),
+  /** Published reviews that name the course. */
+  guide: personCount(sql`select count(*) from reviews br
+    where br.user_id = users.id and br.status = 'published'
+      and br.course is not null`),
 };
 
 /**
@@ -54,10 +86,7 @@ export async function readAuthors(db: Db, userIds: string[]) {
     // Missing only if the account was deleted since the page was read.
     authors.get(userId) ?? {
       anonName: "Deleted student",
-      reviewer: 0,
-      helpful: 0,
-      supporter: 0,
-      pioneer: 0,
+      ...NO_COUNTS,
     };
 }
 
@@ -77,12 +106,16 @@ export const badgeProgress = (counts: BadgeCounts) =>
     };
   });
 
-/** An author as others see them: earned badges, without the counts. */
+/**
+ * An author as others see them: earned badges without the counts, highest level
+ * first, so an app can show just the first few.
+ */
 export const toAuthor = (id: string, author: AuthorRow) => ({
   id,
   anonName: author.anonName,
   badges: badgeProgress(author)
     .filter(({ level }) => level > 0)
+    .sort((a, b) => b.level - a.level)
     .map(({ type, level }) => ({ type, level })),
 });
 
