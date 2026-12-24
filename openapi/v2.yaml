@@ -454,7 +454,7 @@ paths:
         - Faculty
       operationId: getFaculty
       summary: Get faculty details
-      description: Returns the faculty profile and rating aggregates.
+      description: 'Returns the faculty profile, rating aggregates and AI summary.'
       parameters:
         - $ref: '#/components/parameters/AppVersion'
         - $ref: '#/components/parameters/Platform'
@@ -479,6 +479,13 @@ paths:
                 experience: 6
                 avgRating: 4.5
                 totalRatings: 2
+                aiSummary:
+                  status: ready
+                  teaching: Students say the explanations are clear.
+                  marking: Students say the marking is fair.
+                  strictness: null
+                  reviewCount: 5
+                  generatedAt: '2026-01-15T10:20:30.000Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2577,6 +2584,42 @@ components:
               minimum: 0
               maximum: 5
           description: An average is omitted when no ratings exist for that criterion.
+        aiSummary:
+          $ref: '#/components/schemas/AiSummary'
+    AiSummary:
+      type: object
+      description: >-
+        What students say, written by AI from their reviews. Label it as
+        AI-generated. Only returned by `GET /v2/faculty/{facultyId}`, and
+        omitted while there is nothing to show. With `tooFewReviews` there are
+        fewer than 4 written reviews and no other fields. A null part means too
+        few students wrote about it.
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+            - tooFewReviews
+        teaching:
+          type: string
+          nullable: true
+          description: How they teach.
+        marking:
+          type: string
+          nullable: true
+          description: How they give marks.
+        strictness:
+          type: string
+          nullable: true
+          description: Attendance, discipline and deadlines.
+        reviewCount:
+          type: integer
+          minimum: 1
+          description: Written reviews there were when it was generated.
+        generatedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
     ReviewCriteria:
       type: object
       properties:

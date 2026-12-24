@@ -26,6 +26,7 @@ services:
       TERMS_VERSION: ${TERMS_VERSION:-}
       REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
+      AI_SUMMARIES: ${AI_SUMMARIES:-}
     volumes: [prod-data:/data]
     # Swaps in a database prepared by `kritique-backup restore` before the server
     # opens it. The previous one stays as before-restore.db. Safe to interrupt:

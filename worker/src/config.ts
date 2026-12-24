@@ -21,6 +21,7 @@ export function envFromProcess(
     FIREBASE_PROJECT_ID: optional(vars.FIREBASE_PROJECT_ID),
     REPORT_HIDE_THRESHOLD: optional(vars.REPORT_HIDE_THRESHOLD),
     TERMS_VERSION: optional(vars.TERMS_VERSION),
+    AI_SUMMARIES: optional(vars.AI_SUMMARIES) === "true",
   };
 }
 

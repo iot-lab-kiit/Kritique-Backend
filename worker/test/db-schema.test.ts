@@ -114,6 +114,7 @@ describe("database schema", () => {
         "bookmarks",
         "faculty_reactions",
         "faculty_suggestions",
+        "faculty_summaries",
       ]),
     );
 

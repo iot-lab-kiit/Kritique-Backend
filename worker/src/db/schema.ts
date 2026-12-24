@@ -353,6 +353,34 @@ export const moderationJobs = sqliteTable(
   ],
 );
 
+// The latest AI summary per faculty member. A null part had too little to go
+// on. `review_ids` are the reviews that existed when it was written.
+export const facultySummaries = sqliteTable(
+  "faculty_summaries",
+  {
+    facultyId: text("faculty_id").primaryKey(),
+    universityId: universityId(),
+    teaching: text("teaching"),
+    marking: text("marking"),
+    strictness: text("strictness"),
+    // `hidden`: the AI check flagged the summary itself.
+    status: text("status", { enum: ["published", "hidden"] }).notNull(),
+    model: text("model").notNull(),
+    reviewIds: text("review_ids", { mode: "json" }).$type<string[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.universityId, t.facultyId],
+      foreignColumns: [faculty.universityId, faculty.id],
+    }).onDelete("cascade"),
+    check(
+      "faculty_summaries_status_check",
+      sql`${t.status} in ('published','hidden')`,
+    ),
+  ],
+);
+
 export const reports = sqliteTable(
   "reports",
   {
