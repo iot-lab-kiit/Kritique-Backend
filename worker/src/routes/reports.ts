@@ -6,6 +6,7 @@ import { createDb } from "../db/client";
 import { replies, reports, reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
 import type { Env } from "../env";
+import { refreshKarma } from "../lib/reputation";
 import { apiError } from "../middleware/error";
 import { accountRequired, type TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -105,6 +106,7 @@ routes.post("/", validate("json", reportSchema), async (c) => {
           ),
         ),
       refreshFacultyStats(db, universityId, target.facultyId),
+      refreshKarma(db, target.authorId),
     );
   }
   if (targetType === "reply" && target.reviewId) {

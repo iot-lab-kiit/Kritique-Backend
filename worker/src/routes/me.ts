@@ -11,6 +11,7 @@ import { devices, reviews, users } from "../db/schema";
 import { scoped } from "../db/scope";
 import { deleteAccount } from "../lib/delete-account";
 import { invalidCursor, pageQuery } from "../lib/pagination";
+import { badgeProgress, readAuthor } from "../lib/reputation";
 import { apiError } from "../middleware/error";
 import {
   type Account,
@@ -23,11 +24,12 @@ import { reviewPage } from "./reviews";
 
 const me = new Hono<TenantEnv>();
 
-export function toAccount(c: Context<TenantEnv>, account: Account) {
+export async function toAccount(c: Context<TenantEnv>, account: Account) {
   return {
     id: account.id,
     name: account.name,
     anonName: account.anonName,
+    badges: badgeProgress(await readAuthor(createDb(c.env.DB), account.id)),
     // The verified token is the source of truth for the address.
     email: c.get("firebaseUser").email,
     photoUrl: account.photoUrl,
@@ -45,14 +47,14 @@ const anonName = () =>
     style: "capital",
   });
 
-me.get("/", (c) => {
+me.get("/", async (c) => {
   const account = c.get("account");
-  return account ? c.json(toAccount(c, account)) : accountRequired(c);
+  return account ? c.json(await toAccount(c, account)) : accountRequired(c);
 });
 
 me.put("/", async (c) => {
   const existing = c.get("account");
-  if (existing) return c.json(toAccount(c, existing));
+  if (existing) return c.json(await toAccount(c, existing));
 
   const { uid, email, name, picture } = c.get("firebaseUser");
   const universityId = c.get("university").id;
@@ -70,7 +72,7 @@ me.put("/", async (c) => {
     })
     .onConflictDoNothing({ target: users.firebaseUid })
     .returning();
-  if (created) return c.json(toAccount(c, created), 201);
+  if (created) return c.json(await toAccount(c, created), 201);
 
   // A concurrent PUT won the insert, or this uid belongs to another university.
   const [current] = await db
@@ -78,7 +80,7 @@ me.put("/", async (c) => {
     .from(users)
     .where(scoped(users, universityId, eq(users.firebaseUid, uid)));
   return current
-    ? c.json(toAccount(c, current))
+    ? c.json(await toAccount(c, current))
     : apiError(
         c,
         403,
@@ -123,7 +125,7 @@ me.post(
       })
       .where(scoped(users, c.get("university").id, eq(users.id, account.id)))
       .returning();
-    return c.json(toAccount(c, updated));
+    return c.json(await toAccount(c, updated));
   },
 );
 

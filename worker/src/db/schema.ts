@@ -79,6 +79,8 @@ export const users = sqliteTable(
       .default("user"),
     termsVersion: text("terms_version"),
     termsAcceptedAt: text("terms_accepted_at"),
+    // Reputation, kept by src/lib/reputation.ts.
+    karma: count("karma"),
     notifyReplies: integer("notify_replies", { mode: "boolean" })
       .notNull()
       .default(true),

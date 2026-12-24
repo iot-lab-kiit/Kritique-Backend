@@ -2,7 +2,7 @@ import { and, asc, eq, or, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { createDb } from "../db/client";
-import { replies, reviews, users } from "../db/schema";
+import { replies, reviews } from "../db/schema";
 import { notBlocked, scoped } from "../db/scope";
 import { enqueueModeration } from "../lib/moderation";
 import { enqueueReplyNotification } from "../lib/notifications";
@@ -13,6 +13,12 @@ import {
   toPage,
 } from "../lib/pagination";
 import { checkText } from "../lib/profanity";
+import {
+  type AuthorRow,
+  readAuthor,
+  readAuthors,
+  toAuthor,
+} from "../lib/reputation";
 import { apiError } from "../middleware/error";
 import {
   type Account,
@@ -36,12 +42,12 @@ const cursorKey = z.tuple([z.string(), z.string()]);
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
 // Others see the masked text; the author sees what they wrote.
-function toReply(row: ReplyRow, anonName: string, viewerId: string | null) {
+function toReply(row: ReplyRow, author: AuthorRow, viewerId: string | null) {
   const isMine = row.userId === viewerId;
   return {
     id: row.id,
     reviewId: row.reviewId,
-    author: { id: row.userId, anonName },
+    author: toAuthor(row.userId, author),
     text: isMine ? row.text : (row.maskedText ?? row.text),
     status: row.status,
     isMine,
@@ -108,9 +114,8 @@ routes.get(
 
     const viewerId = c.get("account")?.id ?? null;
     const rows = await db
-      .select({ reply: replies, anonName: users.anonName })
+      .select({ reply: replies })
       .from(replies)
-      .innerJoin(users, eq(users.id, replies.userId))
       .where(
         scoped(
           replies,
@@ -129,9 +134,13 @@ routes.get(
       reply.createdAt,
       reply.id,
     ]);
+    const authorOf = await readAuthors(
+      db,
+      page.items.map(({ reply }) => reply.userId),
+    );
     return c.json({
       items: page.items.map((row) =>
-        toReply(row.reply, row.anonName, viewerId),
+        toReply(row.reply, authorOf(row.reply.userId), viewerId),
       ),
       nextCursor: page.nextCursor,
     });
@@ -166,16 +175,18 @@ routes.post("/reviews/:reviewId/replies", reviewParam, replyBody, async (c) => {
     enqueueModeration(db, "reply", replyId),
     enqueueReplyNotification(db, replyId),
   ]);
-  return c.json(toReply(reply, account.anonName, account.id), 201);
+  return c.json(
+    toReply(reply, await readAuthor(db, account.id), account.id),
+    201,
+  );
 });
 
 // A reply the caller can see (its review is published too), or undefined.
 async function visibleReply(c: Context<TenantEnv>, db: Db, replyId: string) {
   const viewerId = c.get("account")?.id ?? null;
   const [row] = await db
-    .select({ reply: replies, anonName: users.anonName })
+    .select({ reply: replies })
     .from(replies)
-    .innerJoin(users, eq(users.id, replies.userId))
     .innerJoin(
       reviews,
       and(eq(reviews.id, replies.reviewId), eq(reviews.status, "published")),
@@ -217,13 +228,11 @@ async function ownReply(
 }
 
 routes.get("/replies/:replyId", replyParam, async (c) => {
-  const row = await visibleReply(
-    c,
-    createDb(c.env.DB),
-    c.req.valid("param").replyId,
-  );
+  const db = createDb(c.env.DB);
+  const row = await visibleReply(c, db, c.req.valid("param").replyId);
   if (!row) return notFound(c);
-  return c.json(toReply(row.reply, row.anonName, c.get("account")?.id ?? null));
+  const author = await readAuthor(db, row.reply.userId);
+  return c.json(toReply(row.reply, author, c.get("account")?.id ?? null));
 });
 
 routes.patch("/replies/:replyId", replyParam, replyBody, async (c) => {
@@ -247,7 +256,7 @@ routes.patch("/replies/:replyId", replyParam, replyBody, async (c) => {
       ? [enqueueModeration(db, "reply", replyId)]
       : []),
   ]);
-  return c.json(toReply(reply, account.anonName, account.id));
+  return c.json(toReply(reply, await readAuthor(db, account.id), account.id));
 });
 
 routes.delete("/replies/:replyId", replyParam, async (c) => {

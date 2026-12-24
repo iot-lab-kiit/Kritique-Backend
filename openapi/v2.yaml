@@ -176,6 +176,43 @@ paths:
                 id: demo-account
                 name: Demo Student
                 anonName: Quiet Finch
+                badges:
+                  - type: reviewer
+                    level: 1
+                    count: 4
+                    next: 10
+                  - type: helpful
+                    level: 1
+                    count: 7
+                    next: 25
+                  - type: supporter
+                    level: 0
+                    count: 2
+                    next: 5
+                  - type: pioneer
+                    level: 0
+                    count: 0
+                    next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -223,6 +260,43 @@ paths:
                 id: demo-account
                 name: Demo Student
                 anonName: Quiet Finch
+                badges:
+                  - type: reviewer
+                    level: 1
+                    count: 4
+                    next: 10
+                  - type: helpful
+                    level: 1
+                    count: 7
+                    next: 25
+                  - type: supporter
+                    level: 0
+                    count: 2
+                    next: 5
+                  - type: pioneer
+                    level: 0
+                    count: 0
+                    next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -242,6 +316,43 @@ paths:
                 id: demo-account
                 name: Demo Student
                 anonName: Quiet Finch
+                badges:
+                  - type: reviewer
+                    level: 1
+                    count: 4
+                    next: 10
+                  - type: helpful
+                    level: 1
+                    count: 7
+                    next: 25
+                  - type: supporter
+                    level: 0
+                    count: 2
+                    next: 5
+                  - type: pioneer
+                    level: 0
+                    count: 0
+                    next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -326,6 +437,43 @@ paths:
                 id: demo-account
                 name: Demo Student
                 anonName: Quiet Finch
+                badges:
+                  - type: reviewer
+                    level: 1
+                    count: 4
+                    next: 10
+                  - type: helpful
+                    level: 1
+                    count: 7
+                    next: 25
+                  - type: supporter
+                    level: 0
+                    count: 2
+                    next: 5
+                  - type: pioneer
+                    level: 0
+                    count: 0
+                    next: 1
+                  - type: detailed
+                    level: 0
+                    count: 1
+                    next: 3
+                  - type: regular
+                    level: 0
+                    count: 2
+                    next: 3
+                  - type: favourite
+                    level: 0
+                    count: 3
+                    next: 5
+                  - type: conversation
+                    level: 0
+                    count: 0
+                    next: 5
+                  - type: guide
+                    level: 0
+                    count: 0
+                    next: 3
                 email: student@university.example
                 photoUrl: null
                 universitySlug: demo
@@ -670,6 +818,9 @@ paths:
                     author:
                       id: demo-reviewer
                       anonName: Curious Finch
+                      badges:
+                        - type: reviewer
+                          level: 1
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
                     criteria:
@@ -731,6 +882,9 @@ paths:
                     author:
                       id: demo-reviewer
                       anonName: Curious Finch
+                      badges:
+                        - type: reviewer
+                          level: 1
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
                     criteria:
@@ -803,6 +957,9 @@ paths:
                 author:
                   id: demo-account
                   anonName: Quiet Finch
+                  badges:
+                    - type: reviewer
+                      level: 1
                 rating: 4.5
                 feedback: The practice problems helped me understand the material.
                 criteria:
@@ -905,6 +1062,9 @@ paths:
                 author:
                   id: demo-account
                   anonName: Quiet Finch
+                  badges:
+                    - type: reviewer
+                      level: 1
                 rating: 5
                 feedback: The practice problems helped me understand the material.
                 criteria:
@@ -996,6 +1156,9 @@ paths:
                     author:
                       id: demo-account
                       anonName: Quiet Finch
+                      badges:
+                        - type: reviewer
+                          level: 1
                     rating: 4.5
                     feedback: The practice problems helped me understand the material.
                     criteria:
@@ -1337,6 +1500,9 @@ paths:
                     author:
                       id: demo-account
                       anonName: Quiet Finch
+                      badges:
+                        - type: reviewer
+                          level: 1
                     text: The examples also helped me.
                     status: published
                     isMine: true
@@ -1394,6 +1560,9 @@ paths:
                 author:
                   id: demo-account
                   anonName: Quiet Finch
+                  badges:
+                    - type: reviewer
+                      level: 1
                 text: The examples also helped me.
                 status: pending
                 isMine: true
@@ -1444,6 +1613,9 @@ paths:
                 author:
                   id: demo-account
                   anonName: Quiet Finch
+                  badges:
+                    - type: reviewer
+                      level: 1
                 text: The examples also helped me.
                 status: published
                 isMine: true
@@ -1497,6 +1669,9 @@ paths:
                 author:
                   id: demo-account
                   anonName: Quiet Finch
+                  badges:
+                    - type: reviewer
+                      level: 1
                 text: The examples also helped me.
                 status: pending
                 isMine: true
@@ -2627,6 +2802,7 @@ components:
         - id
         - name
         - anonName
+        - badges
         - email
         - photoUrl
         - universitySlug
@@ -2640,6 +2816,11 @@ components:
           type: string
         anonName:
           type: string
+        badges:
+          type: array
+          description: Every badge with the caller’s progress. Only shown to its owner.
+          items:
+            $ref: '#/components/schemas/BadgeProgress'
         email:
           type: string
           format: email
@@ -2795,16 +2976,79 @@ components:
           minimum: 1
           maximum: 5
       additionalProperties: false
+    BadgeType:
+      type: string
+      enum:
+        - reviewer
+        - helpful
+        - supporter
+        - pioneer
+        - detailed
+        - regular
+        - favourite
+        - conversation
+        - guide
+      description: >-
+        `reviewer` counts published reviews. `helpful` counts karma: upvotes
+        minus downvotes on published reviews, where one voter counts for at
+        most 1 a day and all voters together for 10. `supporter` counts other
+        students’ reviews replied to. `pioneer` counts teachers they were the
+        first to review. `detailed` counts published reviews of 150 characters
+        or more. `regular` counts months with a published review. `favourite`
+        is upvotes minus downvotes on their best review. `conversation` counts
+        students who replied to their reviews. `guide` counts published reviews
+        that name the course. More types may be added, so ignore unknown ones.
+    Badge:
+      type: object
+      required:
+        - type
+        - level
+      properties:
+        type:
+          $ref: '#/components/schemas/BadgeType'
+        level:
+          type: integer
+          description: Lost again when the count drops below its level.
+          minimum: 1
+          maximum: 3
+    BadgeProgress:
+      type: object
+      required:
+        - type
+        - level
+        - count
+        - next
+      properties:
+        type:
+          $ref: '#/components/schemas/BadgeType'
+        level:
+          type: integer
+          description: 0 until the badge is earned.
+          minimum: 0
+          maximum: 3
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: integer
+          nullable: true
+          description: The count needed for the next level, or null at level 3.
     ReviewAuthor:
       type: object
       required:
         - id
         - anonName
+        - badges
       properties:
         id:
           $ref: '#/components/schemas/OpaqueId'
         anonName:
           type: string
+        badges:
+          type: array
+          description: Badges the author has earned, highest level first. Empty without any.
+          items:
+            $ref: '#/components/schemas/Badge'
       description: >-
         Pseudonymous author. The moderation target ID is opaque and scoped to
         the university. Real names, email and Firebase UIDs are private.
