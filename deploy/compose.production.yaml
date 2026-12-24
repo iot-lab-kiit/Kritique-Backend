@@ -31,6 +31,7 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-}
       AI_SUMMARIES: ${AI_SUMMARIES:-}
       FCM_SERVICE_ACCOUNT_BASE64: ${FCM_SERVICE_ACCOUNT_BASE64:-}
+      APPLE_APP_ID: ${APPLE_APP_ID:-}
     volumes: [prod-data:/data]
     # Swaps in a database prepared by `kritique-backup restore` before the server
     # opens it. The previous one stays as before-restore.db. Safe to interrupt:

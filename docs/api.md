@@ -2,7 +2,7 @@
 
 Every endpoint of the v2 API in [`worker/`](../worker/README.md). The exact request and response shapes, with examples, are in [`openapi/v2.yaml`](../openapi/v2.yaml). If the two differ, the spec is right. The old API is in [v1.md](v1.md).
 
-[Basics](#basics) · [Health](#health) · [Universities](#universities) · [Account](#account) · [Faculty](#faculty) · [Reviews](#reviews) · [Replies](#replies) · [Bookmarks](#bookmarks) · [Notifications](#notifications) · [Safety](#safety) · [Feedback](#feedback) · [Admin](#admin) · [Errors](#errors)
+[Basics](#basics) · [Health](#health) · [Universities](#universities) · [Account](#account) · [Faculty](#faculty) · [Reviews](#reviews) · [Replies](#replies) · [Bookmarks](#bookmarks) · [Notifications](#notifications) · [Safety](#safety) · [Feedback](#feedback) · [Admin](#admin) · [Shared links](#shared-links) · [Errors](#errors)
 
 ## Basics
 
@@ -241,6 +241,16 @@ Only for accounts with the `admin` role, and only for their own university. Othe
 | `GET /v2/admin/faculty-suggestions` | Suggested teachers, oldest first. `status`: `pending` (default), `approved` or `rejected`. Paged. |
 | `POST /v2/admin/faculty-suggestions/{suggestionId}/approve` | Adds the teacher. Body: `name` or `department` to correct them, or `{}`. |
 | `POST /v2/admin/faculty-suggestions/{suggestionId}/reject` | Closes the suggestion without adding anyone. |
+
+## Shared links
+
+To share a teacher, the app sends `https://<server>/f/<facultyId>`. These addresses are for phones and browsers, need no sign-in, and aren't in the spec:
+
+- `/f/{facultyId}` is a small web page for people without the app: the teacher's name, university and rating, and a Google Play link. It never shows reviews, and search engines are told not to list it.
+- `/.well-known/assetlinks.json` lets the Android app from Google Play open `/f/` links directly. Debug builds need their key in `ANDROID_TEST_CERT_SHA256` ([settings](../worker/README.md#configuration)).
+- `/.well-known/apple-app-site-association` does the same on iOS, and answers `404` until `APPLE_APP_ID` is set.
+
+The app's link filter must name the same server. A link shared from staging doesn't work on production.
 
 ## Errors
 

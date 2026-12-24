@@ -46,6 +46,8 @@ The stack won't start without this. A backup that exists only on the same server
    AI_SUMMARIES=
    # Secret. Service account key for push notifications (worker/README.md). Empty: none are sent
    FCM_SERVICE_ACCOUNT_BASE64=
+   # <team ID>.<bundle ID> of the iOS app, for shared links. Empty until it exists
+   APPLE_APP_ID=
    ```
 
 5. **Domains → Add Domain**: service `api`, container port `8080`, path `/`. Use a one-level name such as `kritique-api.iotkiit.in`, with the same HTTPS setting as staging (`docs/staging.md`, "Behind Cloudflare"). The released app will use this address, so choose one that won't change.

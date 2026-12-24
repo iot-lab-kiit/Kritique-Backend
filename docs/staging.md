@@ -173,6 +173,10 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    AI_SUMMARIES=
    # Secret. Service account key for push notifications (worker/README.md). Empty: none are sent
    FCM_SERVICE_ACCOUNT_BASE64=
+   # SHA-256 of debug keys whose builds may open shared links, separated by commas. Staging only
+   ANDROID_TEST_CERT_SHA256=
+   # <team ID>.<bundle ID> of the iOS app, for shared links. Empty until it exists
+   APPLE_APP_ID=
    ```
 
 4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times, or behind Cloudflare, use the setting from the note above:

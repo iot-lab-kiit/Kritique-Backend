@@ -49,6 +49,8 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-}
       AI_SUMMARIES: ${AI_SUMMARIES:-}
       FCM_SERVICE_ACCOUNT_BASE64: ${FCM_SERVICE_ACCOUNT_BASE64:-}
+      ANDROID_TEST_CERT_SHA256: ${ANDROID_TEST_CERT_SHA256:-}
+      APPLE_APP_ID: ${APPLE_APP_ID:-}
     volumes: [v2-data:/data]
     networks: [edge]
 
