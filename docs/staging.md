@@ -1,6 +1,6 @@
 # Staging on the VPS (Docker Compose)
 
-Dev and staging run on the team VPS as one Docker Compose project. Production stays on Render (#35). Tracking issue: #106.
+Dev and staging run on the team VPS as one Docker Compose project. Production is a separate Dokploy service on the same server (`docs/production.md`). Tracking issue: #106.
 
 There are two ways to run it. Pick one:
 

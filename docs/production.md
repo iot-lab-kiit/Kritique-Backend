@@ -1,0 +1,97 @@
+# Production on the VPS (Dokploy)
+
+Production v2 runs on the team VPS as its own Dokploy service, separate from staging. Everything here works from the Dokploy dashboard, without SSH.
+
+| Service | What it is | Public? |
+|---|---|---|
+| `api` | v2 API (Hono on Node, SQLite on the `prod-data` volume), built from `worker/Dockerfile` | via the production domain |
+| `backup` | Backs up the database every 6 hours to `prod-backups` and to private storage outside the VPS | no |
+| `prod-init` | One-shot: makes the volumes writable for uid 1000 | no |
+
+Names differ from staging's (`v2`, `v2-data`) on purpose. Both stacks share one server, and staging's restore commands must never match production.
+
+## 1. Set up
+
+### Off-site storage
+Create a **private** bucket in any S3-compatible storage, such as Cloudflare R2, and an access key limited to that bucket with read and write access. Backups hold student emails and names, so never make the bucket public, and give access to maintainers only.
+
+The stack won't start without this. A backup that exists only on the same server is lost along with it.
+
+### Dokploy service
+1. In the `Kritique` project: **Create Service → Compose**, named `production`, type **Docker Compose**.
+2. **Provider**: this repo, branch `main`, **Compose Path** `./deploy/compose.production.yaml`.
+3. Turn **auto-deploy off**. Merges go to staging first; production deploys when a maintainer presses **Deploy** (#35 automates this).
+4. **Environment**:
+
+   ```sh
+   # Must be the Firebase project the live app signs in with, or nobody keeps their account.
+   FIREBASE_PROJECT_ID=
+   OFFSITE_BUCKET=
+   # rclone provider name: Cloudflare, AWS, Minio, or Other
+   OFFSITE_PROVIDER=Cloudflare
+   # R2: https://<account-id>.r2.cloudflarestorage.com. Leave empty for AWS.
+   OFFSITE_ENDPOINT=
+   # AWS only, e.g. ap-south-1
+   OFFSITE_REGION=
+   OFFSITE_ACCESS_KEY_ID=
+   OFFSITE_SECRET_ACCESS_KEY=
+   # Optional policy settings
+   TERMS_VERSION=
+   REPORT_HIDE_THRESHOLD=
+   ```
+
+5. **Domains → Add Domain**: service `api`, container port `8080`, path `/`. Use a one-level name such as `kritique-api.iotkiit.in`, with the same HTTPS setting as staging (`docs/staging.md`, "Behind Cloudflare"). The released app will use this address, so choose one that won't change.
+6. **Deploy**.
+
+### Check
+```sh
+curl -i https://<domain>/healthz            # 200
+curl -i https://<domain>/readyz             # 200
+curl -s https://<domain>/v2/universities    # lists KIIT
+curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/v2/me    # 401
+```
+
+**Logs → backup** should show `backup ok` and `off-site ok`. Add an external uptime check on `/readyz`.
+
+## 2. Backups
+
+Every backup is a consistent snapshot. It is checked for damage, copied off-site, downloaded again and compared. Copies stay 14 days on the server and 30 days off-site, and old ones are removed only after a new one has passed.
+
+If no backup succeeds for 13 hours, the `backup` container shows as **unhealthy** in Dokploy. Read its log for the reason.
+
+A deleted account can remain in backups for up to 30 days. After restoring an older backup, repeat any account deletions made since.
+
+In the `backup` service's terminal:
+
+| Task | Command |
+|---|---|
+| Back up now | `kritique-backup once` |
+| List backups | `kritique-backup list` |
+| Prepare a restore | `kritique-backup restore <name>` |
+
+## 3. Restore
+
+1. In the `backup` terminal, save the current state first: `kritique-backup once`. Skip this if the live database is too damaged to back up.
+2. `kritique-backup list`, then `kritique-backup restore <name>`. It fetches the file (from off-site if needed) and checks it. A damaged file is refused. Nothing has changed at this point.
+3. In the `api` terminal, run `kill 1`. The API restarts within seconds and switches to the restored database.
+4. Check `/readyz` and the app.
+
+Anything written after that backup was made is lost. The replaced database stays in the volume as `/data/before-restore.db` until the next restore. It holds personal data, so delete it from the `api` terminal once you're sure: `rm -f /data/before-restore.db*`.
+
+**Do this once before launch,** and again after any change to the backup service.
+
+## 4. Load the migrated database (cutover)
+
+Follow `docs/cutover.md` to build and verify the SQLite file, then:
+
+1. Compress it (`gzip -k production.db`) and upload it to the bucket as `kritique-production/import/v1.db.gz`, using the storage provider's dashboard.
+2. In the `backup` terminal: `kritique-backup restore import/v1.db.gz`. Compare the printed counts with the verification report.
+3. In the `api` terminal: `kill 1`.
+4. In the `backup` terminal: `kritique-backup once`. Then delete the `import/` file from the bucket; automatic cleanup doesn't cover it.
+
+## 5. Deploy and roll back
+
+- **Deploy**: check the change on staging, then press **Deploy**. Migrations run on start.
+- **Roll back code**: revert the change on `main` through a PR, then **Deploy**. Migrations are not undone, so keep each one compatible with the previous version.
+- **Roll back data**: restore a backup (section 3).
+- **Never** delete the service with its volumes, and don't add `ports`, `container_name` or repo-relative bind mounts to the compose file.

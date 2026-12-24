@@ -1,6 +1,6 @@
-# v2 API image. Runs on the VPS with Docker Compose (dev/staging, SQLite file on a
-# volume, deploy/compose.staging.yaml) and on
-# Render (production, hosted libSQL through DATABASE_URL + DATABASE_AUTH_TOKEN).
+# v2 API image. Runs on the VPS with Docker Compose, with SQLite as a file on a
+# volume: staging (deploy/compose.staging.yaml, compose.dokploy.yaml) and
+# production (deploy/compose.production.yaml).
 
 FROM oven/bun:1 AS build
 WORKDIR /app

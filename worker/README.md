@@ -2,7 +2,8 @@
 
 Hono on Node with SQLite through libSQL, shipped as a Docker image. Dev and staging run on the
 team VPS with Docker Compose (`deploy/compose.staging.yaml`, see `docs/staging.md`); production
-runs on Render (#106, #35).
+runs there too, as its own Dokploy service (`deploy/compose.production.yaml`, see
+`docs/production.md`).
 
 ## Local development
 
