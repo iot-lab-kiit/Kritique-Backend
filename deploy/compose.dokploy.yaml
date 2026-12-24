@@ -1,0 +1,83 @@
+# Kritique dev/staging stack for Dokploy (#106). Setup: docs/staging.md, "Deploy on Dokploy".
+# Dokploy clones this repo and runs this file (Compose Path: ./deploy/compose.dokploy.yaml).
+# Differences from compose.staging.yaml (plain Docker):
+#   - no caddy: Dokploy's Traefik serves HTTPS for the domains added in the Domains tab
+#   - no deployer: Dokploy redeploys on push (GitHub provider) or from the Deploy button
+#   - backups go to a named volume; Dokploy's Volume Backups can copy it to S3
+# Variables come from Dokploy's Environment tab (written to .env next to this file).
+services:
+  # The v2 image runs as `node` (uid 1000). Docker may create the shared volume
+  # root-owned (the backup container mounts it too), so fix ownership first.
+  v2-volume-init:
+    image: alpine:3.22
+    command: ["chown", "1000:1000", "/data"]
+    volumes: [v2-data:/data]
+
+  v2:
+    build: ../worker
+    restart: unless-stopped
+    depends_on:
+      v2-volume-init:
+        condition: service_completed_successfully
+    expose: ["8080"]
+    environment:
+      FIREBASE_PROJECT_ID: ${V2_FIREBASE_PROJECT_ID:?set V2_FIREBASE_PROJECT_ID in the Environment tab}
+      TERMS_VERSION: ${TERMS_VERSION:-}
+      REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+    volumes: [v2-data:/data]
+
+  backup:
+    image: alpine:3.22
+    restart: unless-stopped
+    depends_on:
+      v2:
+        condition: service_healthy
+    volumes:
+      - v2-data:/data
+      - v2-backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache sqlite >/dev/null
+        while true; do
+          f=/backups/kritique-$$(date -u +%Y%m%dT%H%M%SZ).db
+          if sqlite3 /data/kritique.db ".backup '$$f'" && gzip "$$f"; then
+            echo "backup ok $$f.gz"
+          else
+            echo "backup FAILED"
+          fi
+          find /backups -name 'kritique-*.db.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+  v1:
+    build: ..
+    restart: unless-stopped
+    depends_on: [mongo]
+    expose: ["3300"]
+    environment:
+      NODE_ENV: production
+      PORT: "3300"
+      MONGO_URI: mongodb://kritique:${MONGO_PASSWORD:?set MONGO_PASSWORD in the Environment tab}@mongo:27017/kritique?authSource=admin
+      FIREBASE_PROJECT_ID: ${V1_FIREBASE_PROJECT_ID:?set V1_FIREBASE_PROJECT_ID in the Environment tab}
+      FIREBASE_CLIENT_EMAIL: ${V1_FIREBASE_CLIENT_EMAIL:?set V1_FIREBASE_CLIENT_EMAIL in the Environment tab}
+      FIREBASE_PRIVATE_KEY: ${V1_FIREBASE_PRIVATE_KEY:?set V1_FIREBASE_PRIVATE_KEY in the Environment tab}
+      ALLOW_KIIT_ONLY: "true"
+      ACCESS_TOKEN_DISABLED: "false"
+      ENFORCE_APP_VERSION: "false"
+      CORS_ALLOWED_ORIGINS: ""
+      # Traefik reaches v1 over a private Docker network; trust only private ranges.
+      TRUSTED_PROXY_NETWORKS: uniquelocal
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: kritique
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes: [mongo-data:/data/db]
+
+volumes:
+  v2-data:
+  v2-backups:
+  mongo-data:

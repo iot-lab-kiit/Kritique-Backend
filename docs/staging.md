@@ -2,6 +2,13 @@
 
 Dev and staging run on the team VPS as one Docker Compose project. Production stays on Render (#35). Tracking issue: #106.
 
+There are two ways to run it. Pick one:
+
+- **[Deploy on Dokploy](#deploy-on-dokploy)** (`deploy/compose.dokploy.yaml`): Dokploy's Traefik does HTTPS, and Dokploy deploys and shows logs.
+- **Plain Docker Compose** (`deploy/compose.staging.yaml`, the rest of this page): Caddy does HTTPS, and a `deployer` container redeploys.
+
+The questions below apply to both.
+
 | Service | What it is | Public? |
 |---|---|---|
 | `caddy` | HTTPS reverse proxy with automatic Let's Encrypt certificates | ports 80/443 |
@@ -122,3 +129,69 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
 - `v1` runs with `NODE_ENV=production`, so its auth bypass can't be switched on.
 
 **Loading production data (#71 dry run):** follow `docs/cutover.md` §3. Build the SQLite file locally with `scripts/migrate-from-mongo.ts`, then put it in place with the same commands as the restore in step 6.
+
+---
+
+## Deploy on Dokploy
+
+[`deploy/compose.dokploy.yaml`](../deploy/compose.dokploy.yaml) is the same stack without `caddy` and `deployer`, because Dokploy provides both. Backups go to the named volume `v2-backups` instead of `./backups`. Dokploy wipes repo-relative folders on every deploy.
+
+### 1. Dokploy on the VPS
+- Install it if it isn't there yet: `curl -sSL https://dokploy.com/install.sh | sh` (see docs.dokploy.com), then open `http://<vps-ip>:3000` and create the admin account.
+- Point the DNS A records for `API_STAGING_DOMAIN` and `V1_DEV_DOMAIN` at the VPS. Dokploy's Traefik owns ports 80 and 443, so nothing else may listen there.
+
+### 2. Create the service
+1. **Projects → Create Project** `Kritique`, then **Create Service → Compose**, named `staging`. Use the type **Docker Compose**, not Stack, because Stack can't `build`.
+2. **General → Provider**:
+   - **GitHub** (recommended): this needs the Dokploy GitHub App installed on the `iot-lab-kiit` org (an org admin does this once). It gives auto-deploy on every push.
+   - **Git**: `https://github.com/iot-lab-kiit/Kritique-Backend.git`. This needs no org access, but you deploy with the **Deploy** button.
+   - Branch `main`, **Compose Path** `./deploy/compose.dokploy.yaml`. Save.
+3. **Environment**: paste the variables below. Dokploy writes them to `.env` next to the compose file, and the file passes them to the containers.
+
+   ```sh
+   V2_FIREBASE_PROJECT_ID=your-staging-project-id
+   V1_FIREBASE_PROJECT_ID=your-staging-project-id
+   V1_FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxx@your-staging-project-id.iam.gserviceaccount.com
+   V1_FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----\n"
+   # letters and digits only: openssl rand -hex 24
+   MONGO_PASSWORD=
+   TERMS_VERSION=
+   REPORT_HIDE_THRESHOLD=
+   ```
+
+4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times:
+
+   | Service | Host | Container port | Path |
+   |---|---|---|---|
+   | `v2` | `API_STAGING_DOMAIN` (e.g. `api-staging.<domain>`) | `8080` | `/` |
+   | `v1` | `V1_DEV_DOMAIN` | `3300` | `/` |
+
+5. **Deploy**. The first build takes a few minutes. Watch it under **Deployments** and **Logs**.
+
+### 3. Check
+Run the same checks as in step 5 of the plain setup: `/healthz`, `/readyz`, `/v2/universities`, `/v2/me` (401), and v1 `/faculties`. Also check that **Logs → backup** shows `backup ok`. Post the outputs and final URLs in #106.
+
+### 4. Backups off the box
+Under **Settings → S3 Destinations**, add a bucket (Cloudflare R2, Backblaze B2, AWS S3 or MinIO). Then open the service's **Volume Backups** and add a daily backup of the `v2-backups` volume to that destination. It already holds consistent SQLite snapshots, so **Turn off Container** isn't needed.
+
+### 5. Test a restore once (over SSH on the VPS)
+```sh
+V=$(docker volume ls -q | grep '_v2-data$')
+B=$(docker volume ls -q | grep '_v2-backups$')
+C=$(docker ps -aq --filter label=com.docker.compose.service=v2)
+docker run --rm -v "$B":/backups alpine ls /backups          # pick a file
+docker stop $C
+docker run --rm -v "$V":/data -v "$B":/backups alpine sh -c \
+  'rm -f /data/kritique.db-wal /data/kritique.db-shm && gunzip -c /backups/<file>.db.gz > /data/kritique.db && chown 1000:1000 /data/kritique.db'
+docker start $C
+```
+
+To load a migrated database for the #71 dry run, stop `v2` the same way. Then stream the file in with `docker run --rm -i -v "$V":/data alpine sh -c 'rm -f /data/kritique.db-wal /data/kritique.db-shm && cat > /data/kritique.db && chown 1000:1000 /data/kritique.db' < staging.db` and start `v2` again.
+
+### Operations on Dokploy
+- **Deploy**: automatic on push with the GitHub provider; otherwise press **Deploy**.
+- **Roll back**: revert the change on `main` through a PR and deploy.
+- **Logs**: the **Logs** tab, per service.
+- **Secrets**: edit **Environment**, then **Deploy**.
+- **Don't** add `ports`, `container_name` or repo-relative bind mounts to the compose file. Dokploy's routing, logs and redeploys depend on that.
+
