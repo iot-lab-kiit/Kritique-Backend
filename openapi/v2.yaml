@@ -23,6 +23,8 @@ servers:
 tags:
   - name: Account
     description: Authenticated account and terms.
+  - name: Admin
+    description: For admins of the caller’s university.
   - name: Bookmarks
     description: The caller’s saved faculty.
   - name: Devices
@@ -1612,6 +1614,261 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/ServerError'
+  /v2/faculty-suggestions:
+    post:
+      tags:
+        - Faculty
+      operationId: suggestFaculty
+      summary: Suggest a missing faculty member
+      description: >-
+        Asks the admins of the caller’s university to add a faculty member.
+        Names are compared without titles, case or punctuation. Each caller can
+        make 5 suggestions in 24 hours.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FacultySuggestionInput'
+            example:
+              name: Demo Lecturer
+              department: Demo Department
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionReceipt'
+              example:
+                id: demo-suggestion
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The faculty member is already listed, or already suggested.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                alreadyListed:
+                  value:
+                    error:
+                      code: FACULTY_EXISTS
+                      message: This faculty member is already listed.
+                      requestId: 00000000-0000-4000-8000-000000000050
+                alreadySuggested:
+                  value:
+                    error:
+                      code: ALREADY_SUGGESTED
+                      message: This faculty member was already suggested.
+                      requestId: 00000000-0000-4000-8000-000000000051
+        '422':
+          $ref: '#/components/responses/ContentRejected'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v2/admin/faculty-suggestions:
+    get:
+      tags:
+        - Admin
+      operationId: listFacultySuggestions
+      summary: List faculty suggestions
+      description: >-
+        Lists the suggestions for the admin’s university, oldest first. Who made
+        a suggestion is not included.
+      parameters:
+        - name: status
+          in: query
+          description: Which suggestions to list.
+          schema:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+            default: pending
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacultySuggestionPage'
+              example:
+                items:
+                  - id: demo-suggestion
+                    name: Demo Lecturer
+                    department: Demo Department
+                    status: pending
+                    facultyId: null
+                    createdAt: '2026-01-15T10:00:00.000Z'
+                    decidedAt: null
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/InvalidPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/admin/faculty-suggestions/{suggestionId}/approve':
+    parameters:
+      - $ref: '#/components/parameters/SuggestionId'
+    post:
+      tags:
+        - Admin
+      operationId: approveFacultySuggestion
+      summary: Approve a faculty suggestion
+      description: >-
+        Adds the faculty member to the admin’s university and closes the
+        suggestion. The body can correct the name or department.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FacultySuggestionCorrection'
+            example:
+              name: Demo Lecturer
+      responses:
+        '201':
+          description: Resource created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faculty'
+              example:
+                id: demo-faculty
+                name: Demo Lecturer
+                department: Demo Department
+                photoUrl: null
+                avgRating: 0
+                totalRatings: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The faculty member is already listed, or the suggestion was already decided.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                alreadyListed:
+                  value:
+                    error:
+                      code: FACULTY_EXISTS
+                      message: This faculty member is already listed.
+                      requestId: 00000000-0000-4000-8000-000000000050
+                alreadyDecided:
+                  value:
+                    error:
+                      code: ALREADY_DECIDED
+                      message: This suggestion was already decided.
+                      requestId: 00000000-0000-4000-8000-000000000051
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  '/v2/admin/faculty-suggestions/{suggestionId}/reject':
+    parameters:
+      - $ref: '#/components/parameters/SuggestionId'
+    post:
+      tags:
+        - Admin
+      operationId: rejectFacultySuggestion
+      summary: Reject a faculty suggestion
+      description: Closes the suggestion without adding anyone.
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/Platform'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/AppCheck'
+      responses:
+        '204':
+          description: Success with an empty body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The suggestion was already decided.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                alreadyDecided:
+                  value:
+                    error:
+                      code: ALREADY_DECIDED
+                      message: This suggestion was already decided.
+                      requestId: 00000000-0000-4000-8000-000000000050
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /v2/feedback:
     post:
       tags:
@@ -1864,6 +2121,14 @@ components:
       schema:
         $ref: '#/components/schemas/OpaqueId'
       example: demo-faculty
+    SuggestionId:
+      name: suggestionId
+      in: path
+      description: Opaque resource identifier.
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+      example: demo-suggestion
     ReviewId:
       name: reviewId
       in: path
@@ -2559,6 +2824,81 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/OpaqueId'
+    FacultySuggestionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        department:
+          type: string
+          minLength: 1
+          maxLength: 100
+    FacultySuggestionCorrection:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        department:
+          type: string
+          minLength: 1
+          maxLength: 100
+    FacultySuggestion:
+      type: object
+      required:
+        - id
+        - name
+        - department
+        - status
+        - facultyId
+        - createdAt
+        - decidedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/OpaqueId'
+        name:
+          type: string
+        department:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        facultyId:
+          type: string
+          nullable: true
+          description: The faculty member the approval created.
+        createdAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+    FacultySuggestionPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacultySuggestion'
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 'Opaque cursor for the same query, or null on the last page.'
     FeedbackInput:
       type: object
       required:

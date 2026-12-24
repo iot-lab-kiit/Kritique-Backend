@@ -1,4 +1,5 @@
 import { Hono, type MiddlewareHandler } from "hono";
+import { requireAdmin } from "./middleware/admin";
 import {
   apiError,
   notFound,
@@ -11,6 +12,9 @@ import { tenant, termsGate } from "./middleware/tenant";
 import blocks from "./routes/blocks";
 import bookmarks from "./routes/bookmarks";
 import faculty from "./routes/faculty";
+import facultySuggestions, {
+  adminFacultySuggestions,
+} from "./routes/faculty-suggestions";
 import feedback from "./routes/feedback";
 import me from "./routes/me";
 import replies from "./routes/replies";
@@ -51,12 +55,16 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
   app.route("/v2/me", me);
   app.route("/v2/me/bookmarks", bookmarks);
   app.route("/v2/faculty", faculty);
+  app.route("/v2/faculty-suggestions", facultySuggestions);
   app.route("/v2/reviews", reviews);
   app.route("/v2/reviews", votes);
   app.route("/v2", replies);
   app.route("/v2/reports", reports);
   app.route("/v2/blocks", blocks);
   app.route("/v2/feedback", feedback);
+
+  app.use("/v2/admin/*", requireAdmin);
+  app.route("/v2/admin/faculty-suggestions", adminFacultySuggestions);
   return app;
 }
 
