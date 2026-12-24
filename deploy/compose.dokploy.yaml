@@ -24,6 +24,9 @@ services:
       FIREBASE_PROJECT_ID: ${V2_FIREBASE_PROJECT_ID:?set V2_FIREBASE_PROJECT_ID in the Environment tab}
       TERMS_VERSION: ${TERMS_VERSION:-}
       REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+      # Cloudflare sets this header, so limits per address see the caller, not the proxy.
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-CF-Connecting-IP}
+      APP_CHECK_PROJECT_NUMBER: ${APP_CHECK_PROJECT_NUMBER:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
       AI_SUMMARIES: ${AI_SUMMARIES:-}
     volumes: [v2-data:/data]

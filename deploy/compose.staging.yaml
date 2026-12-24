@@ -43,6 +43,9 @@ services:
       FIREBASE_PROJECT_ID: ${V2_FIREBASE_PROJECT_ID:?set V2_FIREBASE_PROJECT_ID in .env}
       TERMS_VERSION: ${TERMS_VERSION:-}
       REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
+      # Caddy overwrites this header, so limits per address see the caller, not the proxy.
+      CLIENT_IP_HEADER: X-Forwarded-For
+      APP_CHECK_PROJECT_NUMBER: ${APP_CHECK_PROJECT_NUMBER:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
       AI_SUMMARIES: ${AI_SUMMARIES:-}
     volumes: [v2-data:/data]

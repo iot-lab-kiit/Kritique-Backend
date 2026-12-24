@@ -1,6 +1,6 @@
 import type { Client } from "@libsql/client";
 import type { Env } from "./env";
-import { createMemoryRateLimiter } from "./lib/rate-limit";
+import { createRateLimits } from "./lib/rate-limit";
 
 /** Optional settings: unset and empty values both count as not configured. */
 export function optional(value: string | undefined) {
@@ -12,12 +12,16 @@ export function envFromProcess(
   db: Client,
   vars: Record<string, string | undefined> = process.env,
 ): Env {
+  const projectNumber = optional(vars.APP_CHECK_PROJECT_NUMBER);
+  if (projectNumber && !/^\d+$/.test(projectNumber)) {
+    // With the project ID here, every request would be refused.
+    throw new Error("APP_CHECK_PROJECT_NUMBER must be the project number.");
+  }
   return {
     DB: db,
-    API_RATE_LIMITER: createMemoryRateLimiter({
-      limit: 120,
-      periodSeconds: 60,
-    }),
+    RATE_LIMITS: createRateLimits(),
+    CLIENT_IP_HEADER: optional(vars.CLIENT_IP_HEADER),
+    APP_CHECK_PROJECT_NUMBER: projectNumber,
     FIREBASE_PROJECT_ID: optional(vars.FIREBASE_PROJECT_ID),
     REPORT_HIDE_THRESHOLD: optional(vars.REPORT_HIDE_THRESHOLD),
     TERMS_VERSION: optional(vars.TERMS_VERSION),

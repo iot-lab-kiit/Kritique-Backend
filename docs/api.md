@@ -26,6 +26,10 @@ There is no production server for v2 yet. The released app still uses [v1](v1.md
 
 **Input.** Bodies are JSON. Unknown fields are rejected. Text is trimmed and can't be empty.
 
+**Limits.** Each signed-in user can make 120 reads (`GET`) and 30 writes a minute. Over that, the server answers `429 RATE_LIMITED`, with the seconds to wait in `Retry-After`. There is also a much higher limit per internet address, because a whole campus can share one.
+
+**App Check.** When it is on, every endpoint that needs sign-in also needs `X-Firebase-AppCheck: <App Check token>`. It is off everywhere for now.
+
 **Repeating a call.** `PUT` and `DELETE` on votes, reactions, bookmarks and blocks are safe to repeat.
 
 **Optional headers.** Apps should send `X-App-Version` and `X-Platform` (`android` or `ios`). `X-Request-Id` (a UUID) comes back in the response and helps find a request in the logs.
@@ -230,12 +234,13 @@ Every error has the same shape. Use `code` in the app, not `message`. `fields` a
 | `403` | `PROVIDER_NOT_ALLOWED` | The university uses a different sign-in (Google or Microsoft). |
 | `403` | `TERMS_REQUIRED` | The current terms must be accepted first. |
 | `403` | `CANNOT_VOTE_OWN_REVIEW` | Voting on your own review. |
+| `403` | `APP_CHECK_FAILED` | The `X-Firebase-AppCheck` token is missing or invalid. Only sent when the server has App Check on. |
 | `403` | `FORBIDDEN` | The caller isn't allowed to do this. |
 | `404` | `NOT_FOUND` | It doesn't exist, the caller can't see it, or the account isn't created yet. |
 | `409` | `ALREADY_REVIEWED`, `ALREADY_REPORTED`, `ALREADY_SUGGESTED`, `FACULTY_EXISTS`, `ALREADY_DECIDED` | It was already done. |
 | `422` | `CONTENT_REJECTED` | The text contains banned words. |
-| `429` | `RATE_LIMITED` | Too many requests. For now only feedback and faculty suggestions are limited (#32). |
+| `429` | `RATE_LIMITED` | Too many requests. Wait the seconds in `Retry-After`. See [Limits](#basics). |
 | `500` | `INTERNAL_ERROR` | A server error. Report it with the `requestId`. |
 | `503` | `SERVICE_UNAVAILABLE` | The database or sign-in check is unavailable. |
 
-The spec also lists `APP_CHECK_FAILED` (#32) and `BANNED` (#66). The server doesn't send them yet.
+The spec also lists `BANNED` (#66). The server doesn't send it yet.

@@ -48,6 +48,16 @@ function providerOf(firebase: unknown) {
   return provider ? { provider } : {};
 }
 
+/** The token itself is bad, as opposed to the signing keys being unreachable. */
+export const isTokenError = (error: unknown) =>
+  error instanceof errors.JWTExpired ||
+  error instanceof errors.JWTClaimValidationFailed ||
+  error instanceof errors.JWTInvalid ||
+  error instanceof errors.JWSInvalid ||
+  error instanceof errors.JWSSignatureVerificationFailed ||
+  error instanceof errors.JOSEAlgNotAllowed ||
+  error instanceof errors.JWKSNoMatchingKey;
+
 export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
   return createMiddleware<FirebaseAuthEnv>(async (c, next) => {
     const unauthorized = () => {
@@ -85,18 +95,7 @@ export function createFirebaseAuth(keys: JWTVerifyGetKey = googleKeys) {
         requiredClaims: ["exp", "iat", "sub", "auth_time"],
       }));
     } catch (error) {
-      if (
-        error instanceof errors.JWTExpired ||
-        error instanceof errors.JWTClaimValidationFailed ||
-        error instanceof errors.JWTInvalid ||
-        error instanceof errors.JWSInvalid ||
-        error instanceof errors.JWSSignatureVerificationFailed ||
-        error instanceof errors.JOSEAlgNotAllowed ||
-        error instanceof errors.JWKSNoMatchingKey
-      ) {
-        return unauthorized();
-      }
-      return unavailable();
+      return isTokenError(error) ? unauthorized() : unavailable();
     }
 
     const {

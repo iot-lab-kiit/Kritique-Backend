@@ -32,16 +32,6 @@ routes.post(
       );
     }
 
-    // ponytail: shares the API_RATE_LIMITER budget (per user) until #32 sets
-    // per-route limits.
-    const { success } = await c.env.API_RATE_LIMITER.limit({
-      key: `feedback:${account.id}`,
-    });
-    if (!success) {
-      c.header("Retry-After", "60");
-      return apiError(c, 429, "RATE_LIMITED", "Try again later.");
-    }
-
     const id = crypto.randomUUID();
     await createDb(c.env.DB)
       .insert(feedback)

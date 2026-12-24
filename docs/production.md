@@ -38,6 +38,8 @@ The stack won't start without this. A backup that exists only on the same server
    # Optional policy settings
    TERMS_VERSION=
    REPORT_HIDE_THRESHOLD=
+   # Turns on App Check (worker/README.md). Leave empty until the released app sends its tokens
+   APP_CHECK_PROJECT_NUMBER=
    # Ollama server for the AI check (docs/moderation-model.md). Empty: checks wait
    OLLAMA_URL=
    # true: write and show AI summaries (docs/ai-summaries.md). Needs OLLAMA_URL

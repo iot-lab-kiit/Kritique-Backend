@@ -33,10 +33,16 @@ the real server.
 | `MIGRATIONS_DIR` | `migrations` (image: `/app/migrations`) | Folder with the SQL migrations |
 | `FIREBASE_PROJECT_ID` | unset | Required for protected routes (`503` without it) |
 | `TERMS_VERSION`, `REPORT_HIDE_THRESHOLD` | unset | Optional policy settings |
+| `CLIENT_IP_HEADER` | unset | Header with the caller's address, for limits per address: `CF-Connecting-IP` behind Cloudflare, `X-Forwarded-For` behind Caddy |
+| `APP_CHECK_PROJECT_NUMBER` | unset | Turns on App Check for this Firebase project **number** (not ID). Set it only after an app version that sends App Check tokens has replaced the old ones, or older apps stop working |
 | `OLLAMA_URL` | unset | Ollama server for the AI check, e.g. `http://127.0.0.1:11434` (`docs/moderation-model.md`). Without it, checks wait in the queue |
 | `AI_SUMMARIES` | unset | `true` writes and shows AI summaries of reviews (`docs/ai-summaries.md`). Needs `OLLAMA_URL` |
 
-Empty values count as unset. Rate limits live in process memory, so they apply per container.
+Empty values count as unset. Rate limits live in process memory, so they apply per container. The
+budgets are in `src/lib/rate-limit.ts`.
+
+Without `CLIENT_IP_HEADER`, only signed-in users are limited, because every caller would share the
+proxy's address. Name a header the proxy always overwrites, or callers can fake their address.
 
 ## Docker
 
@@ -69,6 +75,7 @@ synthetic signing keys and an in-process JWKS response.
 
 - Implement the operation as written in `../openapi/v2.yaml` (change the spec first), and list it in
   `../docs/api.md`. A test fails if it is missing there.
+- Rate limits apply to every `/v2` route by themselves. Add nothing per route.
 - Public operations (`security: []`) are registered in `src/index.ts` above the
   `app.use("/v2/*", firebaseAuth)` line; everything else goes below it and can read
   `c.get("firebaseUser")`.

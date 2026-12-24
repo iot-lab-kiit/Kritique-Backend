@@ -165,6 +165,8 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    MONGO_PASSWORD=
    TERMS_VERSION=
    REPORT_HIDE_THRESHOLD=
+   # Turns on App Check (worker/README.md). Leave empty until the released app sends its tokens
+   APP_CHECK_PROJECT_NUMBER=
    # Ollama server for the AI check (docs/moderation-model.md). Empty: checks wait
    OLLAMA_URL=
    # true: write and show AI summaries (docs/ai-summaries.md). Needs OLLAMA_URL
