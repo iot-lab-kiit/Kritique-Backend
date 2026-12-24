@@ -9,6 +9,10 @@ export type Env = {
   CLIENT_IP_HEADER?: string;
   /** Turns App Check on, for this Firebase project number. */
   APP_CHECK_PROJECT_NUMBER?: string;
+  /** More certificates whose app builds may open our links, for testing. */
+  ANDROID_TEST_CERTS?: string[];
+  /** `<team ID>.<bundle ID>` of the iOS app that may open our links. */
+  APPLE_APP_ID?: string;
   FIREBASE_PROJECT_ID?: string;
   REPORT_HIDE_THRESHOLD?: string;
   TERMS_VERSION?: string;

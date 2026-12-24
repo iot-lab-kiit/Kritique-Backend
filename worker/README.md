@@ -38,6 +38,8 @@ the real server.
 | `OLLAMA_URL` | unset | Ollama server for the AI check, e.g. `http://127.0.0.1:11434` (`docs/moderation-model.md`). Without it, checks wait in the queue |
 | `AI_SUMMARIES` | unset | `true` writes and shows AI summaries of reviews (`docs/ai-summaries.md`). Needs `OLLAMA_URL` |
 | `FCM_SERVICE_ACCOUNT_BASE64` | unset | Secret. Turns on push notifications: the base64 of a service account key (below) |
+| `ANDROID_TEST_CERT_SHA256` | unset | Staging only. Fingerprints of debug keys whose builds may open shared links, separated by commas. Get yours with `./gradlew signingReport` in the app repo |
+| `APPLE_APP_ID` | unset | `<team ID>.<bundle ID>` of the iOS app. Without it, `apple-app-site-association` answers `404` |
 
 Empty values count as unset. Rate limits live in process memory, so they apply per container. The
 budgets are in `src/lib/rate-limit.ts`.

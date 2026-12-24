@@ -23,8 +23,10 @@ import reactions from "./routes/reactions";
 import replies from "./routes/replies";
 import reports from "./routes/reports";
 import reviews from "./routes/reviews";
+import share from "./routes/share";
 import universities from "./routes/universities";
 import votes from "./routes/votes";
+import wellKnown from "./routes/well-known";
 
 // `auth` is swappable so tests can stand in for Google's signing keys.
 export function createApp(auth: MiddlewareHandler = firebaseAuth) {
@@ -48,6 +50,11 @@ export function createApp(auth: MiddlewareHandler = firebaseAuth) {
       );
     }
   });
+  // For phones and browsers rather than the app, so not in openapi/v2.yaml.
+  app.route("/.well-known", wellKnown);
+  app.use("/f/*", addressLimit);
+  app.route("/f", share);
+
   app.use("/v2/*", addressLimit);
   app.route("/v2/universities", universities);
 
