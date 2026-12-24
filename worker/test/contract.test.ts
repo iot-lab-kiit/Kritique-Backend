@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import docs from "../../docs/api.md?raw";
 import app from "../src/index";
 import {
   checkResponse,
@@ -46,6 +47,15 @@ describe("contract harness", () => {
 
 describe("v2 contract", () => {
   const protectedOps = operations().filter((op) => !op.isPublic);
+
+  it("lists exactly the spec's operations in docs/api.md", () => {
+    const listed = [...docs.matchAll(/^\| `([A-Z]+ \/[^`]*)` \|/gm)];
+    expect(listed.map((match) => match[1]).sort()).toEqual(
+      operations()
+        .map((op) => `${op.method.toUpperCase()} ${op.path}`)
+        .sort(),
+    );
+  });
 
   it("covers the spec's protected operations", () => {
     expect(protectedOps.length).toBeGreaterThan(30);

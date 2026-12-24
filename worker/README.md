@@ -67,7 +67,8 @@ synthetic signing keys and an in-process JWKS response.
 
 ## Adding a route
 
-- Implement the operation as written in `../openapi/v2.yaml` (change the spec first).
+- Implement the operation as written in `../openapi/v2.yaml` (change the spec first), and list it in
+  `../docs/api.md`. A test fails if it is missing there.
 - Public operations (`security: []`) are registered in `src/index.ts` above the
   `app.use("/v2/*", firebaseAuth)` line; everything else goes below it and can read
   `c.get("firebaseUser")`.

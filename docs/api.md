@@ -1,0 +1,178 @@
+# v2 API endpoints
+
+Every endpoint of the v2 API in [`worker/`](../worker/README.md). The exact request and response shapes, with examples, are in [`openapi/v2.yaml`](../openapi/v2.yaml). If the two differ, the spec is right. The old API is in [v1.md](v1.md).
+
+[Basics](#basics) · [Health](#health) · [Universities](#universities) · [Account](#account) · [Faculty](#faculty) · [Reviews](#reviews) · [Replies](#replies) · [Bookmarks](#bookmarks) · [Safety](#safety) · [Feedback](#feedback) · [Admin](#admin) · [Not built yet](#not-built-yet) · [Errors](#errors)
+
+## Basics
+
+**Sign-in.** Every endpoint except health and universities needs `Authorization: Bearer <Firebase ID token>`. The server works out the university from the verified email, and a caller only ever sees that university's data.
+
+**First call.** After sign-in, call `PUT /v2/me` to create the account. Until then, most writes answer `404 NOT_FOUND`.
+
+**Terms.** When the server has a `TERMS_VERSION`, creating or editing reviews and replies, and voting, answer `403 TERMS_REQUIRED` until the caller accepts it with `POST /v2/me/terms`.
+
+**Lists.** Lists marked "paged" take `limit` (1 to 50, default 20) and `cursor`, and return `{ "items": [...], "nextCursor": "..." }`. Send `nextCursor` back as `cursor` for the next page. It is `null` on the last page.
+
+**Input.** Bodies are JSON. Unknown fields are rejected. Text is trimmed and can't be empty.
+
+**Repeating a call.** `PUT` and `DELETE` on votes, reactions, bookmarks and blocks are safe to repeat.
+
+**Optional headers.** Apps should send `X-App-Version` and `X-Platform` (`android` or `ios`). `X-Request-Id` (a UUID) comes back in the response and helps find a request in the logs.
+
+## Health
+
+No sign-in.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /healthz` | Is the server running? |
+| `GET /readyz` | Can the server reach its database? `503` if not. |
+
+## Universities
+
+No sign-in.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/universities` | Active universities, for the picker before sign-in. Paged. |
+
+## Account
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/me` | The caller's account. `404` until it is created. |
+| `PUT /v2/me` | Creates the account (`201`), or returns the existing one (`200`). No body. |
+| `DELETE /v2/me` | Deletes the account. Its reviews stay, shown as "Deleted student". Everything else is deleted. |
+| `POST /v2/me/terms` | Accepts the terms. Body: `termsVersion`. |
+| `GET /v2/me/reviews` | The caller's own reviews in every status, including hidden ones. Paged. |
+
+## Faculty
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/faculty` | All faculty of the university, by name. Paged. |
+| `GET /v2/faculty/search` | Search by name or department. `q` is required (up to 100 characters). Optional: `department`, `sort` (`rating` by default, or `reviews`). Paged. |
+| `GET /v2/faculty/{facultyId}` | One teacher: profile, average ratings and, when turned on, [`aiSummary`](ai-summaries.md). |
+| `GET /v2/faculty/{facultyId}/reactions` | Like and dislike counts, and the caller's own reaction. |
+| `PUT /v2/faculty/{facultyId}/reactions` | Likes or dislikes a teacher. Body: `type` (`like` or `dislike`). |
+| `DELETE /v2/faculty/{facultyId}/reactions` | Removes the caller's reaction. |
+| `POST /v2/faculty-suggestions` | Asks the admins to add a missing teacher. Body: `name`, optional `department`. Up to 5 per caller in 24 hours. `409` if the teacher is already listed or the caller already suggested them. |
+
+`sort=trending` is in the spec but answers `400` until #68 is built.
+
+## Reviews
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/faculty/{facultyId}/reviews` | Reviews of one teacher. `sort`: `newest` (default) or `helpful`. Paged. |
+| `GET /v2/reviews` | Reviews from the whole university. Same `sort`. Paged. |
+| `POST /v2/reviews` | Writes a review. One per teacher: a second answers `409 ALREADY_REVIEWED`. |
+| `PATCH /v2/reviews/{reviewId}` | Edits the caller's own review. Send only the fields to change. |
+| `DELETE /v2/reviews/{reviewId}` | Deletes the caller's own review. |
+| `GET /v2/reviews/{reviewId}/vote` | Vote counts and the caller's own vote. |
+| `PUT /v2/reviews/{reviewId}/vote` | Upvotes (`1`) or downvotes (`-1`). Body: `value`. Your own review answers `403 CANNOT_VOTE_OWN_REVIEW`. |
+| `DELETE /v2/reviews/{reviewId}/vote` | Removes the caller's vote and returns the new counts. |
+
+Fields of a review:
+
+| Field | Needed to create | Value |
+|---|---|---|
+| `facultyId` | Yes | Can't be changed later |
+| `rating` | Yes | 1 to 5, decimals allowed |
+| `feedback` | Yes | Up to 2,000 characters |
+| `criteria` | No | Any of `teaching`, `grading`, `attendance`, `approachability`, each a whole number from 1 to 5 |
+| `course` | No | Up to 100 characters |
+| `semester` | No | Up to 50 characters |
+
+A review appears at once and is then checked in the background. If the [AI check](moderation-model.md) flags it, its `status` becomes `hidden`. Text with banned words is refused straight away with `422 CONTENT_REJECTED`. Replies work the same way.
+
+## Replies
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/reviews/{reviewId}/replies` | Replies to a review. Paged. |
+| `POST /v2/reviews/{reviewId}/replies` | Replies to a review. Body: `text`, up to 1,000 characters. |
+| `GET /v2/replies/{replyId}` | One reply. |
+| `PATCH /v2/replies/{replyId}` | Edits the caller's own reply. Body: `text`. |
+| `DELETE /v2/replies/{replyId}` | Deletes the caller's own reply. |
+
+A reply can't be replied to.
+
+## Bookmarks
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/me/bookmarks` | IDs of the teachers the caller saved, newest first. Paged. |
+| `PUT /v2/me/bookmarks/{facultyId}` | Saves a teacher. No body. |
+| `DELETE /v2/me/bookmarks/{facultyId}` | Removes a saved teacher. |
+
+## Safety
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v2/reports` | Reports a review, reply or user. Body: `targetType` (`review`, `reply`, `user`), `targetId`, `reason` (`harassment`, `personalInfo`, `falseInfo`, `spam`, `other`), optional `note` up to 1,000 characters. Reporting the same thing twice answers `409 ALREADY_REPORTED`. |
+| `GET /v2/blocks` | Users the caller has blocked, newest first. Paged. |
+| `PUT /v2/blocks/{userId}` | Blocks a user, so the caller no longer sees their reviews and replies. No body. |
+| `DELETE /v2/blocks/{userId}` | Unblocks a user. |
+
+A review or reply is hidden once 5 different users report it (`REPORT_HIDE_THRESHOLD` changes the number).
+
+## Feedback
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v2/feedback` | Sends a suggestion or bug report about the app. Body: `category` (up to 50 characters), `message` (4,000), `appVersion` (50), `device` (200). |
+
+## Admin
+
+Only for accounts with the `admin` role, and only for their own university. Others get `403 FORBIDDEN`.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v2/admin/faculty-suggestions` | Suggested teachers, oldest first. `status`: `pending` (default), `approved` or `rejected`. Paged. |
+| `POST /v2/admin/faculty-suggestions/{suggestionId}/approve` | Adds the teacher. Body: `name` or `department` to correct them, or `{}`. |
+| `POST /v2/admin/faculty-suggestions/{suggestionId}/reject` | Closes the suggestion without adding anyone. |
+
+## Not built yet
+
+These are in the spec, so the mock server answers them, but the real server returns `404`.
+
+| Endpoint | What it will do | Issue |
+|---|---|---|
+| `PUT /v2/me/devices` | Registers a phone for push notifications. Body: `token`. | #60 |
+| `DELETE /v2/me/devices` | Unregisters it. Body: `token`. | #60 |
+
+## Errors
+
+Every error has the same shape. Use `code` in the app, not `message`. `fields` appears only when specific fields are wrong.
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "...",
+    "fields": { "rating": "OUT_OF_RANGE" },
+    "requestId": "..."
+  }
+}
+```
+
+| Status | Code | Meaning |
+|---|---|---|
+| `400` | `VALIDATION_FAILED` | The input is wrong. See `fields`. |
+| `401` | `UNAUTHORIZED` | The token is missing, invalid or expired. |
+| `403` | `EMAIL_NOT_VERIFIED` | The email address is not verified. |
+| `403` | `UNIVERSITY_NOT_SUPPORTED` | The email doesn't belong to a supported university. |
+| `403` | `PROVIDER_NOT_ALLOWED` | The university uses a different sign-in (Google or Microsoft). |
+| `403` | `TERMS_REQUIRED` | The current terms must be accepted first. |
+| `403` | `CANNOT_VOTE_OWN_REVIEW` | Voting on your own review. |
+| `403` | `FORBIDDEN` | The caller isn't allowed to do this. |
+| `404` | `NOT_FOUND` | It doesn't exist, the caller can't see it, or the account isn't created yet. |
+| `409` | `ALREADY_REVIEWED`, `ALREADY_REPORTED`, `ALREADY_SUGGESTED`, `FACULTY_EXISTS`, `ALREADY_DECIDED` | It was already done. |
+| `422` | `CONTENT_REJECTED` | The text contains banned words. |
+| `429` | `RATE_LIMITED` | Too many requests. For now only feedback and faculty suggestions are limited (#32). |
+| `500` | `INTERNAL_ERROR` | A server error. Report it with the `requestId`. |
+| `503` | `SERVICE_UNAVAILABLE` | The database or sign-in check is unavailable. |
+
+The spec also lists `APP_CHECK_FAILED` (#32) and `BANNED` (#66). The server doesn't send them yet.
