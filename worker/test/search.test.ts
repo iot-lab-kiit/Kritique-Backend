@@ -107,6 +107,15 @@ describe("searchFaculty", () => {
     },
   );
 
+  it("lists everyone without q, still filtered and sorted", async () => {
+    expect((await search({})).ids).toEqual(["f-2", "f-1", "f-3", "f-4"]);
+    expect(
+      (await search({ department: "Physics", sort: "reviews" })).ids,
+    ).toEqual(["f-3", "f-2"]);
+    const { nextCursor } = await search({ limit: "3" });
+    expect((await search({ cursor: nextCursor ?? "" })).ids).toEqual(["f-4"]);
+  });
+
   it("rejects bad queries and another sort's cursor", async () => {
     expect((await search({ q: "   " })).status).toBe(400);
     expect((await search({ q: "a".repeat(101) })).status).toBe(400);
@@ -116,5 +125,69 @@ describe("searchFaculty", () => {
       (await search({ q: "ash", sort: "reviews", cursor: nextCursor ?? "" }))
         .status,
     ).toBe(400);
+  });
+});
+
+describe("misspelled names", () => {
+  const names = {
+    hassija: "Vikas Hassija",
+    chatterjee: "Anirban Chatterjee",
+    panigrahi: "Chinmoy Kumar Panigrahi",
+    sahoo: "Biswajit Sahoo",
+    sahu: "Debjyoti Sahu",
+    mohanty: "Chandana Mohanty",
+    li: "Li José",
+  };
+
+  beforeAll(async () => {
+    await db.insert(faculty).values([
+      ...Object.entries(names).map(([id, name]) => ({
+        id,
+        name,
+        universityId: "kiit",
+      })),
+      { id: "beta-hassija", name: "Vikas Hassija", universityId: "demo-beta" },
+    ]);
+  });
+
+  it.each([
+    ["missing letter", "hasija", ["hassija"]],
+    ["extra letter", "panigrahhi", ["panigrahi"]],
+    ["wrong letter", "mohanti", ["mohanty"]],
+    ["swapped letters", "hassjia", ["hassija"]],
+    ["two mistakes in a long word", "chaterji", ["chatterjee"]],
+    ["mistakes in both words", "vikash hasija", ["hassija"]],
+    ["half-typed with a mistake", "panigrh", ["panigrahi"]],
+    ["words in another order", "panigrahy chinmoy", ["panigrahi"]],
+    ["another way to write the sound", "debjioti", ["sahu"]],
+    ["accents", "jose", ["li"]],
+    ["punctuation", "sahoo, biswajit", ["sahoo"]],
+    ["department", "chinmoy phisics", []],
+    ["a mistake in the department", "asher phisics", ["f-2"]],
+  ])("%s: %s", async (_name, q, expected) => {
+    expect((await search({ q })).ids).toEqual(expected);
+  });
+
+  it("prefers exact matches, and doesn't guess at short or unrelated words", async () => {
+    expect((await search({ q: "sahu" })).ids).toEqual(["sahu"]);
+    for (const q of ["lu", "rxo", "qwerty", "hassija qwerty", "?!"]) {
+      expect((await search({ q })).ids).toEqual([]);
+    }
+  });
+
+  it("applies the department filter and pages without gaps", async () => {
+    expect((await search({ q: "ashaa", department: "Physics" })).ids).toEqual([
+      "f-3",
+    ]);
+    const all = (await search({ q: "ashaa" })).ids;
+    expect(all).toEqual(["f-1", "f-3"]);
+    const first = await search({ q: "ashaa", limit: "1" });
+    const cursor = first.nextCursor ?? "";
+    const second = await search({ q: "ashaa", limit: "1", cursor });
+    expect([...first.ids, ...second.ids]).toEqual(all);
+    expect(second.nextCursor).toBeNull();
+    expect((await search({ q: "ashaa", sort: "reviews", cursor })).status).toBe(
+      400,
+    );
   });
 });
