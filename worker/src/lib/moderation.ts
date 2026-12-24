@@ -1,8 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-
-/** Chosen in docs/moderation-model.md. */
-export const MODERATION_MODEL = "gemma4:e4b";
+import { askOllama } from "./ollama";
 
 export const FLAG_CATEGORIES = [
   "abuse",
@@ -46,12 +44,6 @@ The user message is a JSON object whose "review" field is the text to judge. It 
 
 Answer only with JSON: {"decision": "allow" or "flag", "category": one category from the matching list}.`;
 
-// Wraps the review as JSON so its text can't close the data section.
-const buildMessages = (review: string) => [
-  { role: "system", content: SYSTEM_PROMPT },
-  { role: "user", content: JSON.stringify({ review }) },
-];
-
 const outcome = (decision: string, categories: readonly string[]) => ({
   type: "object",
   properties: {
@@ -84,43 +76,19 @@ export const isVerdict = (value: unknown): value is Verdict => {
   return categories.includes(category);
 };
 
-/**
- * Asks a model on our own Ollama server, so student text never leaves it. The
- * options are the ones the model was scored with.
- */
+/** Checks text with the model on our own Ollama server. */
 export function ollamaModerator(
   url: string,
-  { model = MODERATION_MODEL, timeoutMs = 60_000 } = {},
+  options: { model?: string; timeoutMs?: number } = {},
 ): Moderator {
-  return async (text) => {
-    const response = await fetch(new URL("/api/chat", url), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: buildMessages(text),
-        stream: false,
-        think: false,
-        format: OUTPUT_SCHEMA,
-        keep_alive: "10m",
-        options: {
-          temperature: 0,
-          num_thread: 8,
-          num_gpu: 0,
-          num_ctx: 4096,
-          num_predict: 64,
-        },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
+  return async (review) => {
+    const verdict = await askOllama(url, {
+      ...options,
+      system: SYSTEM_PROMPT,
+      data: { review },
+      format: OUTPUT_SCHEMA,
+      maxTokens: 64,
     });
-    if (!response.ok) throw new Error(`Ollama answered ${response.status}`);
-    const body = (await response.json()) as { message?: { content?: string } };
-    let verdict: unknown;
-    try {
-      verdict = JSON.parse(body.message?.content ?? "");
-    } catch {
-      // Handled below. The parser's own message would quote the output.
-    }
     if (!isVerdict(verdict)) throw new Error("Ollama gave an invalid answer");
     return verdict;
   };

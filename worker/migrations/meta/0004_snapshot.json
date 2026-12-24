@@ -1,0 +1,1900 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "8d3e3ba0-e013-4935-82eb-8120dddc4d44",
+  "prevId": "06fa0149-3001-49a4-a218-edd56ac04b81",
+  "tables": {
+    "blocks": {
+      "name": "blocks",
+      "columns": {
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "blocked_user_id": {
+          "name": "blocked_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "blocks_blocked_user_idx": {
+          "name": "blocks_blocked_user_idx",
+          "columns": ["blocked_user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "blocks_university_id_universities_id_fk": {
+          "name": "blocks_university_id_universities_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "blocks_university_id_user_id_users_university_id_id_fk": {
+          "name": "blocks_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "blocks_university_id_blocked_user_id_users_university_id_id_fk": {
+          "name": "blocks_university_id_blocked_user_id_users_university_id_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "blocked_user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "blocks_user_id_blocked_user_id_pk": {
+          "columns": ["user_id", "blocked_user_id"],
+          "name": "blocks_user_id_blocked_user_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "blocks_self_check": {
+          "name": "blocks_self_check",
+          "value": "\"blocks\".\"user_id\" <> \"blocks\".\"blocked_user_id\""
+        }
+      }
+    },
+    "bookmarks": {
+      "name": "bookmarks",
+      "columns": {
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "faculty_id": {
+          "name": "faculty_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "bookmarks_user_created_idx": {
+          "name": "bookmarks_user_created_idx",
+          "columns": ["user_id", "created_at", "faculty_id"],
+          "isUnique": false
+        },
+        "bookmarks_faculty_idx": {
+          "name": "bookmarks_faculty_idx",
+          "columns": ["faculty_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bookmarks_university_id_universities_id_fk": {
+          "name": "bookmarks_university_id_universities_id_fk",
+          "tableFrom": "bookmarks",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bookmarks_university_id_user_id_users_university_id_id_fk": {
+          "name": "bookmarks_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "bookmarks",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bookmarks_university_id_faculty_id_faculty_university_id_id_fk": {
+          "name": "bookmarks_university_id_faculty_id_faculty_university_id_id_fk",
+          "tableFrom": "bookmarks",
+          "tableTo": "faculty",
+          "columnsFrom": ["university_id", "faculty_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bookmarks_user_id_faculty_id_pk": {
+          "columns": ["user_id", "faculty_id"],
+          "name": "bookmarks_user_id_faculty_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "devices": {
+      "name": "devices",
+      "columns": {
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "devices_user_idx": {
+          "name": "devices_user_idx",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "devices_university_id_universities_id_fk": {
+          "name": "devices_university_id_universities_id_fk",
+          "tableFrom": "devices",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "devices_university_id_user_id_users_university_id_id_fk": {
+          "name": "devices_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "devices",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "faculty": {
+      "name": "faculty",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "department": {
+          "name": "department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "experience": {
+          "name": "experience",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "avg_rating": {
+          "name": "avg_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "total_ratings": {
+          "name": "total_ratings",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "teaching_sum": {
+          "name": "teaching_sum",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "teaching_count": {
+          "name": "teaching_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "grading_sum": {
+          "name": "grading_sum",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "grading_count": {
+          "name": "grading_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "attendance_sum": {
+          "name": "attendance_sum",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "attendance_count": {
+          "name": "attendance_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "approachability_sum": {
+          "name": "approachability_sum",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "approachability_count": {
+          "name": "approachability_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "bayesian_rating": {
+          "name": "bayesian_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "likes": {
+          "name": "likes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "dislikes": {
+          "name": "dislikes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "faculty_tenant_id_unique": {
+          "name": "faculty_tenant_id_unique",
+          "columns": ["university_id", "id"],
+          "isUnique": true
+        },
+        "faculty_university_name_idx": {
+          "name": "faculty_university_name_idx",
+          "columns": ["university_id", "name", "id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "faculty_university_id_universities_id_fk": {
+          "name": "faculty_university_id_universities_id_fk",
+          "tableFrom": "faculty",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "faculty_rating_check": {
+          "name": "faculty_rating_check",
+          "value": "\"faculty\".\"avg_rating\" between 0 and 5 and \"faculty\".\"bayesian_rating\" between 0 and 5"
+        },
+        "faculty_counts_check": {
+          "name": "faculty_counts_check",
+          "value": "\"faculty\".\"total_ratings\" >= 0\n      and \"faculty\".\"likes\" >= 0\n      and \"faculty\".\"dislikes\" >= 0\n      and \"faculty\".\"teaching_count\" >= 0\n      and \"faculty\".\"teaching_sum\" between \"faculty\".\"teaching_count\" and 5 * \"faculty\".\"teaching_count\"\n      and \"faculty\".\"grading_count\" >= 0\n      and \"faculty\".\"grading_sum\" between \"faculty\".\"grading_count\" and 5 * \"faculty\".\"grading_count\"\n      and \"faculty\".\"attendance_count\" >= 0\n      and \"faculty\".\"attendance_sum\" between \"faculty\".\"attendance_count\" and 5 * \"faculty\".\"attendance_count\"\n      and \"faculty\".\"approachability_count\" >= 0\n      and \"faculty\".\"approachability_sum\" between \"faculty\".\"approachability_count\" and 5 * \"faculty\".\"approachability_count\""
+        }
+      }
+    },
+    "faculty_reactions": {
+      "name": "faculty_reactions",
+      "columns": {
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "faculty_id": {
+          "name": "faculty_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "faculty_reactions_faculty_idx": {
+          "name": "faculty_reactions_faculty_idx",
+          "columns": ["faculty_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "faculty_reactions_university_id_universities_id_fk": {
+          "name": "faculty_reactions_university_id_universities_id_fk",
+          "tableFrom": "faculty_reactions",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "faculty_reactions_university_id_user_id_users_university_id_id_fk": {
+          "name": "faculty_reactions_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "faculty_reactions",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "faculty_reactions_university_id_faculty_id_faculty_university_id_id_fk": {
+          "name": "faculty_reactions_university_id_faculty_id_faculty_university_id_id_fk",
+          "tableFrom": "faculty_reactions",
+          "tableTo": "faculty",
+          "columnsFrom": ["university_id", "faculty_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "faculty_reactions_user_id_faculty_id_pk": {
+          "columns": ["user_id", "faculty_id"],
+          "name": "faculty_reactions_user_id_faculty_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "faculty_reactions_type_check": {
+          "name": "faculty_reactions_type_check",
+          "value": "\"faculty_reactions\".\"type\" in ('like','dislike')"
+        }
+      }
+    },
+    "faculty_suggestions": {
+      "name": "faculty_suggestions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "department": {
+          "name": "department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "faculty_id": {
+          "name": "faculty_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "faculty_suggestions_pending_unique": {
+          "name": "faculty_suggestions_pending_unique",
+          "columns": ["university_id", "name_key"],
+          "isUnique": true,
+          "where": "status = 'pending'"
+        },
+        "faculty_suggestions_list_idx": {
+          "name": "faculty_suggestions_list_idx",
+          "columns": ["university_id", "status", "created_at", "id"],
+          "isUnique": false
+        },
+        "faculty_suggestions_user_idx": {
+          "name": "faculty_suggestions_user_idx",
+          "columns": ["user_id", "created_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "faculty_suggestions_university_id_universities_id_fk": {
+          "name": "faculty_suggestions_university_id_universities_id_fk",
+          "tableFrom": "faculty_suggestions",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "faculty_suggestions_university_id_user_id_users_university_id_id_fk": {
+          "name": "faculty_suggestions_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "faculty_suggestions",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "faculty_suggestions_status_check": {
+          "name": "faculty_suggestions_status_check",
+          "value": "\"faculty_suggestions\".\"status\" in ('pending','approved','rejected')"
+        }
+      }
+    },
+    "faculty_summaries": {
+      "name": "faculty_summaries",
+      "columns": {
+        "faculty_id": {
+          "name": "faculty_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "teaching": {
+          "name": "teaching",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "marking": {
+          "name": "marking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "strictness": {
+          "name": "strictness",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "review_ids": {
+          "name": "review_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "faculty_summaries_university_id_universities_id_fk": {
+          "name": "faculty_summaries_university_id_universities_id_fk",
+          "tableFrom": "faculty_summaries",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "faculty_summaries_university_id_faculty_id_faculty_university_id_id_fk": {
+          "name": "faculty_summaries_university_id_faculty_id_faculty_university_id_id_fk",
+          "tableFrom": "faculty_summaries",
+          "tableTo": "faculty",
+          "columnsFrom": ["university_id", "faculty_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "faculty_summaries_status_check": {
+          "name": "faculty_summaries_status_check",
+          "value": "\"faculty_summaries\".\"status\" in ('published','hidden')"
+        }
+      }
+    },
+    "feedback": {
+      "name": "feedback",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "app_version": {
+          "name": "app_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "feedback_user_idx": {
+          "name": "feedback_user_idx",
+          "columns": ["user_id"],
+          "isUnique": false
+        },
+        "feedback_university_created_idx": {
+          "name": "feedback_university_created_idx",
+          "columns": ["university_id", "created_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "feedback_university_id_universities_id_fk": {
+          "name": "feedback_university_id_universities_id_fk",
+          "tableFrom": "feedback",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "feedback_university_id_user_id_users_university_id_id_fk": {
+          "name": "feedback_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "feedback",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "moderation_jobs": {
+      "name": "moderation_jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "review_id": {
+          "name": "review_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reply_id": {
+          "name": "reply_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'queued'"
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "run_at": {
+          "name": "run_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "moderation_jobs_review_unique": {
+          "name": "moderation_jobs_review_unique",
+          "columns": ["review_id"],
+          "isUnique": true
+        },
+        "moderation_jobs_reply_unique": {
+          "name": "moderation_jobs_reply_unique",
+          "columns": ["reply_id"],
+          "isUnique": true
+        },
+        "moderation_jobs_due_idx": {
+          "name": "moderation_jobs_due_idx",
+          "columns": ["status", "run_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "moderation_jobs_university_id_universities_id_fk": {
+          "name": "moderation_jobs_university_id_universities_id_fk",
+          "tableFrom": "moderation_jobs",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "moderation_jobs_university_id_review_id_reviews_university_id_id_fk": {
+          "name": "moderation_jobs_university_id_review_id_reviews_university_id_id_fk",
+          "tableFrom": "moderation_jobs",
+          "tableTo": "reviews",
+          "columnsFrom": ["university_id", "review_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "moderation_jobs_university_id_reply_id_replies_university_id_id_fk": {
+          "name": "moderation_jobs_university_id_reply_id_replies_university_id_id_fk",
+          "tableFrom": "moderation_jobs",
+          "tableTo": "replies",
+          "columnsFrom": ["university_id", "reply_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "moderation_jobs_target_check": {
+          "name": "moderation_jobs_target_check",
+          "value": "(\"moderation_jobs\".\"review_id\" is null) <> (\"moderation_jobs\".\"reply_id\" is null)"
+        },
+        "moderation_jobs_status_check": {
+          "name": "moderation_jobs_status_check",
+          "value": "\"moderation_jobs\".\"status\" in ('queued','allowed','flagged')"
+        }
+      }
+    },
+    "replies": {
+      "name": "replies",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "review_id": {
+          "name": "review_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "masked_text": {
+          "name": "masked_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "replies_tenant_id_unique": {
+          "name": "replies_tenant_id_unique",
+          "columns": ["university_id", "id"],
+          "isUnique": true
+        },
+        "replies_review_created_idx": {
+          "name": "replies_review_created_idx",
+          "columns": ["review_id", "created_at", "id"],
+          "isUnique": false
+        },
+        "replies_user_idx": {
+          "name": "replies_user_idx",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "replies_university_id_universities_id_fk": {
+          "name": "replies_university_id_universities_id_fk",
+          "tableFrom": "replies",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "replies_university_id_user_id_users_university_id_id_fk": {
+          "name": "replies_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "replies",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "replies_university_id_review_id_reviews_university_id_id_fk": {
+          "name": "replies_university_id_review_id_reviews_university_id_id_fk",
+          "tableFrom": "replies",
+          "tableTo": "reviews",
+          "columnsFrom": ["university_id", "review_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "replies_status_check": {
+          "name": "replies_status_check",
+          "value": "\"replies\".\"status\" in ('pending','published','hidden','rejected')"
+        }
+      }
+    },
+    "reports": {
+      "name": "reports",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reporter_id": {
+          "name": "reporter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_review_id": {
+          "name": "target_review_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "target_reply_id": {
+          "name": "target_reply_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "target_user_id": {
+          "name": "target_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "reports_reporter_review_unique": {
+          "name": "reports_reporter_review_unique",
+          "columns": ["reporter_id", "target_review_id"],
+          "isUnique": true
+        },
+        "reports_reporter_reply_unique": {
+          "name": "reports_reporter_reply_unique",
+          "columns": ["reporter_id", "target_reply_id"],
+          "isUnique": true
+        },
+        "reports_reporter_user_unique": {
+          "name": "reports_reporter_user_unique",
+          "columns": ["reporter_id", "target_user_id"],
+          "isUnique": true
+        },
+        "reports_review_idx": {
+          "name": "reports_review_idx",
+          "columns": ["target_review_id"],
+          "isUnique": false
+        },
+        "reports_reply_idx": {
+          "name": "reports_reply_idx",
+          "columns": ["target_reply_id"],
+          "isUnique": false
+        },
+        "reports_user_idx": {
+          "name": "reports_user_idx",
+          "columns": ["target_user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reports_university_id_universities_id_fk": {
+          "name": "reports_university_id_universities_id_fk",
+          "tableFrom": "reports",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reports_university_id_reporter_id_users_university_id_id_fk": {
+          "name": "reports_university_id_reporter_id_users_university_id_id_fk",
+          "tableFrom": "reports",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "reporter_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reports_university_id_target_review_id_reviews_university_id_id_fk": {
+          "name": "reports_university_id_target_review_id_reviews_university_id_id_fk",
+          "tableFrom": "reports",
+          "tableTo": "reviews",
+          "columnsFrom": ["university_id", "target_review_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reports_university_id_target_reply_id_replies_university_id_id_fk": {
+          "name": "reports_university_id_target_reply_id_replies_university_id_id_fk",
+          "tableFrom": "reports",
+          "tableTo": "replies",
+          "columnsFrom": ["university_id", "target_reply_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reports_university_id_target_user_id_users_university_id_id_fk": {
+          "name": "reports_university_id_target_user_id_users_university_id_id_fk",
+          "tableFrom": "reports",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "target_user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reports_target_check": {
+          "name": "reports_target_check",
+          "value": "(\"reports\".\"target_type\" = 'review'\n      and \"reports\".\"target_review_id\" is not null\n      and \"reports\".\"target_reply_id\" is null\n      and \"reports\".\"target_user_id\" is null)\n      or (\"reports\".\"target_type\" = 'reply'\n      and \"reports\".\"target_review_id\" is null\n      and \"reports\".\"target_reply_id\" is not null\n      and \"reports\".\"target_user_id\" is null)\n      or (\"reports\".\"target_type\" = 'user'\n      and \"reports\".\"target_review_id\" is null\n      and \"reports\".\"target_reply_id\" is null\n      and \"reports\".\"target_user_id\" is not null)"
+        },
+        "reports_reason_check": {
+          "name": "reports_reason_check",
+          "value": "\"reports\".\"reason\" in ('harassment','personalInfo','falseInfo','spam','other')"
+        }
+      }
+    },
+    "reviews": {
+      "name": "reviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "faculty_id": {
+          "name": "faculty_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feedback": {
+          "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "masked_feedback": {
+          "name": "masked_feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "teaching": {
+          "name": "teaching",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grading": {
+          "name": "grading",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "attendance": {
+          "name": "attendance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "approachability": {
+          "name": "approachability",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "legacy_teaching_rating": {
+          "name": "legacy_teaching_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "legacy_behaviour_rating": {
+          "name": "legacy_behaviour_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "legacy_marks_rating": {
+          "name": "legacy_marks_rating",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "course": {
+          "name": "course",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "semester": {
+          "name": "semester",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "upvotes": {
+          "name": "upvotes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "downvotes": {
+          "name": "downvotes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reply_count": {
+          "name": "reply_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "reviews_tenant_id_unique": {
+          "name": "reviews_tenant_id_unique",
+          "columns": ["university_id", "id"],
+          "isUnique": true
+        },
+        "reviews_user_faculty_unique": {
+          "name": "reviews_user_faculty_unique",
+          "columns": ["user_id", "faculty_id"],
+          "isUnique": true
+        },
+        "reviews_faculty_created_idx": {
+          "name": "reviews_faculty_created_idx",
+          "columns": ["faculty_id", "created_at", "id"],
+          "isUnique": false
+        },
+        "reviews_user_created_idx": {
+          "name": "reviews_user_created_idx",
+          "columns": ["user_id", "created_at", "id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reviews_university_id_universities_id_fk": {
+          "name": "reviews_university_id_universities_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "reviews_university_id_user_id_users_university_id_id_fk": {
+          "name": "reviews_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reviews_university_id_faculty_id_faculty_university_id_id_fk": {
+          "name": "reviews_university_id_faculty_id_faculty_university_id_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "faculty",
+          "columnsFrom": ["university_id", "faculty_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reviews_rating_check": {
+          "name": "reviews_rating_check",
+          "value": "\"reviews\".\"rating\" between 1 and 5"
+        },
+        "reviews_criteria_check": {
+          "name": "reviews_criteria_check",
+          "value": "(\"reviews\".\"teaching\" is null\n      or (typeof(\"reviews\".\"teaching\") = 'integer'\n      and \"reviews\".\"teaching\" between 1 and 5))\n      and (\"reviews\".\"grading\" is null\n      or (typeof(\"reviews\".\"grading\") = 'integer'\n      and \"reviews\".\"grading\" between 1 and 5))\n      and (\"reviews\".\"attendance\" is null\n      or (typeof(\"reviews\".\"attendance\") = 'integer'\n      and \"reviews\".\"attendance\" between 1 and 5))\n      and (\"reviews\".\"approachability\" is null\n      or (typeof(\"reviews\".\"approachability\") = 'integer'\n      and \"reviews\".\"approachability\" between 1 and 5))"
+        },
+        "reviews_status_check": {
+          "name": "reviews_status_check",
+          "value": "\"reviews\".\"status\" in ('pending','published','hidden','rejected')"
+        },
+        "reviews_counts_check": {
+          "name": "reviews_counts_check",
+          "value": "\"reviews\".\"upvotes\" >= 0 and \"reviews\".\"downvotes\" >= 0 and \"reviews\".\"reply_count\" >= 0"
+        }
+      }
+    },
+    "universities": {
+      "name": "universities",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "short_name": {
+          "name": "short_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "logo_url": {
+          "name": "logo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "providers": {
+          "name": "providers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "universities_slug_unique": {
+          "name": "universities_slug_unique",
+          "columns": ["slug"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "universities_status_check": {
+          "name": "universities_status_check",
+          "value": "\"universities\".\"status\" in ('active','inactive')"
+        }
+      }
+    },
+    "university_domains": {
+      "name": "university_domains",
+      "columns": {
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "university_domains_university_idx": {
+          "name": "university_domains_university_idx",
+          "columns": ["university_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "university_domains_university_id_universities_id_fk": {
+          "name": "university_domains_university_id_universities_id_fk",
+          "tableFrom": "university_domains",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "university_domains_lowercase_check": {
+          "name": "university_domains_lowercase_check",
+          "value": "\"university_domains\".\"domain\" = lower(\"university_domains\".\"domain\") and length(\"university_domains\".\"domain\") > 0"
+        }
+      }
+    },
+    "users": {
+      "name": "users",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "firebase_uid": {
+          "name": "firebase_uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "anon_name": {
+          "name": "anon_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'user'"
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "users_firebase_uid_unique": {
+          "name": "users_firebase_uid_unique",
+          "columns": ["firebase_uid"],
+          "isUnique": true
+        },
+        "users_tenant_id_unique": {
+          "name": "users_tenant_id_unique",
+          "columns": ["university_id", "id"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "users_university_id_universities_id_fk": {
+          "name": "users_university_id_universities_id_fk",
+          "tableFrom": "users",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "users_role_check": {
+          "name": "users_role_check",
+          "value": "\"users\".\"role\" in ('user','admin')"
+        }
+      }
+    },
+    "votes": {
+      "name": "votes",
+      "columns": {
+        "university_id": {
+          "name": "university_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "review_id": {
+          "name": "review_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "votes_review_idx": {
+          "name": "votes_review_idx",
+          "columns": ["review_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "votes_university_id_universities_id_fk": {
+          "name": "votes_university_id_universities_id_fk",
+          "tableFrom": "votes",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "votes_university_id_user_id_users_university_id_id_fk": {
+          "name": "votes_university_id_user_id_users_university_id_id_fk",
+          "tableFrom": "votes",
+          "tableTo": "users",
+          "columnsFrom": ["university_id", "user_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "votes_university_id_review_id_reviews_university_id_id_fk": {
+          "name": "votes_university_id_review_id_reviews_university_id_id_fk",
+          "tableFrom": "votes",
+          "tableTo": "reviews",
+          "columnsFrom": ["university_id", "review_id"],
+          "columnsTo": ["university_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "votes_user_id_review_id_pk": {
+          "columns": ["user_id", "review_id"],
+          "name": "votes_user_id_review_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "votes_value_check": {
+          "name": "votes_value_check",
+          "value": "\"votes\".\"value\" in (-1, 1)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

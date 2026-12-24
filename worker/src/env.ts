@@ -8,4 +8,6 @@ export type Env = {
   FIREBASE_PROJECT_ID?: string;
   REPORT_HIDE_THRESHOLD?: string;
   TERMS_VERSION?: string;
+  /** Writes and shows AI summaries of reviews. */
+  AI_SUMMARIES?: boolean;
 };

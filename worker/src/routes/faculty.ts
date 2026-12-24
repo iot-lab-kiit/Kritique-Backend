@@ -10,6 +10,7 @@ import {
   pageQuery,
   toPage,
 } from "../lib/pagination";
+import { readSummary } from "../lib/summary";
 import { apiError } from "../middleware/error";
 import type { TenantEnv } from "../middleware/tenant";
 import { opaqueId, validate } from "../middleware/validate";
@@ -128,13 +129,16 @@ const facultyParam = validate("param", z.strictObject({ facultyId: opaqueId }));
 
 routes.get("/:facultyId", facultyParam, async (c) => {
   const { facultyId } = c.req.valid("param");
-  const [row] = await createDb(c.env.DB)
+  const db = createDb(c.env.DB);
+  const [row] = await db
     .select()
     .from(faculty)
     .where(scoped(faculty, c.get("university").id, eq(faculty.id, facultyId)));
-  return row
-    ? c.json(toFaculty(row))
-    : apiError(c, 404, "NOT_FOUND", "Resource not found.");
+  if (!row) return apiError(c, 404, "NOT_FOUND", "Resource not found.");
+  const aiSummary = c.env.AI_SUMMARIES
+    ? await readSummary(db, facultyId)
+    : undefined;
+  return c.json({ ...toFaculty(row), ...(aiSummary && { aiSummary }) });
 });
 
 routes.get(

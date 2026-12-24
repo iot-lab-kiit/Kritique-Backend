@@ -44,6 +44,7 @@ services:
       TERMS_VERSION: ${TERMS_VERSION:-}
       REPORT_HIDE_THRESHOLD: ${REPORT_HIDE_THRESHOLD:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
+      AI_SUMMARIES: ${AI_SUMMARIES:-}
     volumes: [v2-data:/data]
     networks: [edge]
 

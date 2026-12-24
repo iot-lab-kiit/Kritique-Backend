@@ -109,12 +109,19 @@ export async function moderateNext(
   return true;
 }
 
-/** Checks queued content one at a time, for as long as the process runs. */
-export async function runModeration(db: Db, moderator: Moderator) {
+/**
+ * Checks queued content one at a time, for as long as the process runs. `idle`
+ * is other AI work, done one piece at a time when nothing waits for a check.
+ */
+export async function runModeration(
+  db: Db,
+  moderator: Moderator,
+  idle: () => Promise<boolean> = async () => false,
+) {
   for (;;) {
     let checked = false;
     try {
-      checked = await moderateNext(db, moderator);
+      checked = (await moderateNext(db, moderator)) || (await idle());
     } catch (error) {
       log("error", "moderation_loop_failed", { error: String(error) });
     }

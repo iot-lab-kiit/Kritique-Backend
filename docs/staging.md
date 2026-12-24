@@ -167,6 +167,8 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    REPORT_HIDE_THRESHOLD=
    # Ollama server for the AI check (docs/moderation-model.md). Empty: checks wait
    OLLAMA_URL=
+   # true: write and show AI summaries (docs/ai-summaries.md). Needs OLLAMA_URL
+   AI_SUMMARIES=
    ```
 
 4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times, or behind Cloudflare, use the setting from the note above:

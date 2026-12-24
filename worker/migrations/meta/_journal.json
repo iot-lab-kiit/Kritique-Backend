@@ -29,6 +29,13 @@
       "when": 1798134845485,
       "tag": "0003_faculty_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798139052457,
+      "tag": "0004_faculty_summaries",
+      "breakpoints": true
     }
   ]
 }
