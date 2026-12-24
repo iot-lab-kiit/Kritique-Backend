@@ -140,6 +140,14 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
 - Install it if it isn't there yet: `curl -sSL https://dokploy.com/install.sh | sh` (see docs.dokploy.com), then open `http://<vps-ip>:3000` and create the admin account.
 - Point the DNS A records for `API_STAGING_DOMAIN` and `V1_DEV_DOMAIN` at the VPS. Dokploy's Traefik owns ports 80 and 443, so nothing else may listen there.
 
+**Behind Cloudflare (our `iotkiit.in` setup).** `dokploy.iotkiit.in` and a wildcard `*.iotkiit.in` are proxied by Cloudflare and already reach Dokploy's Traefik, so new subdomains need no DNS records.
+- Use **one-level** names such as `kritique-staging-api.iotkiit.in`. Cloudflare's free certificate covers `*.iotkiit.in` only, so `api.kritique.iotkiit.in` would fail TLS.
+- Match the Dokploy domain setting to Cloudflare's **SSL/TLS mode** (Cloudflare dashboard → SSL/TLS), and do the same as the other apps on this Dokploy:
+  - **Full** (recommended): Dokploy domain **HTTPS on**, certificate **None**. Cloudflare accepts Traefik's default certificate.
+  - **Flexible**: Dokploy domain **HTTPS off**. With HTTPS on, the redirect loops forever.
+  - Don't pick Let's Encrypt behind the Cloudflare proxy. Its HTTP challenge often fails there.
+- v1's rate limits see Cloudflare's IP, not the student's, because only private proxies are trusted. That's fine for the dev v1. v2 limits per signed-in user, so it isn't affected.
+
 ### 2. Create the service
 1. **Projects → Create Project** `Kritique`, then **Create Service → Compose**, named `staging`. Use the type **Docker Compose**, not Stack, because Stack can't `build`.
 2. **General → Provider**:
@@ -159,7 +167,7 @@ curl -s https://$API_STAGING_DOMAIN/v2/universities   # still lists KIIT
    REPORT_HIDE_THRESHOLD=
    ```
 
-4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times:
+4. **Domains → Add Domain**, twice. Turn **HTTPS** on with the **Let's Encrypt** certificate both times, or behind Cloudflare, use the setting from the note above:
 
    | Service | Host | Container port | Path |
    |---|---|---|---|
