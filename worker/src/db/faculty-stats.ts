@@ -9,7 +9,14 @@ const published = (expression: string) => `(select ${expression} from reviews r
   where r.university_id = faculty.university_id
     and r.faculty_id = faculty.id and r.status = 'published')`;
 
-const criteria = ["teaching", "grading", "attendance", "approachability"];
+// Reviews from before the four separate ratings (#139) count with the separate
+// rating v1 saved, or else with their overall rating.
+const criteria = {
+  teaching: "r.teaching, r.legacy_teaching_rating, r.rating",
+  grading: "r.grading, r.legacy_marks_rating, r.rating",
+  attendance: "r.attendance, r.rating",
+  approachability: "r.approachability, r.legacy_behaviour_rating, r.rating",
+};
 
 export const FACULTY_STATS: Record<string, string> = {
   total_ratings: published("count(*)"),
@@ -20,9 +27,9 @@ export const FACULTY_STATS: Record<string, string> = {
         and f.total_ratings > 0 and f.id <> faculty.id), avg(r.rating))
     + sum(r.rating)) / (${PRIOR_WEIGHT} + count(*)), 4) end`),
   ...Object.fromEntries(
-    criteria.flatMap((name) => [
-      [`${name}_sum`, published(`coalesce(sum(r.${name}), 0)`)],
-      [`${name}_count`, published(`count(r.${name})`)],
+    Object.entries(criteria).flatMap(([name, values]) => [
+      [`${name}_sum`, published(`coalesce(sum(coalesce(${values})), 0)`)],
+      [`${name}_count`, published("count(*)")],
     ]),
   ),
 };

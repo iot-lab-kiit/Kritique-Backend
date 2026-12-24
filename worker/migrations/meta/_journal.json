@@ -36,6 +36,13 @@
       "when": 1798139052457,
       "tag": "0004_faculty_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798141467185,
+      "tag": "0005_four_star_ratings",
+      "breakpoints": true
     }
   ]
 }

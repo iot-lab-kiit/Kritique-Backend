@@ -23,7 +23,7 @@ import {
   ollamaModerator,
 } from "../src/lib/moderation";
 import { applyTestMigrations, env } from "./env";
-import { call, type TestUser } from "./helpers";
+import { call, stars, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
 const author: TestUser = { uid: "uid-author", email: "author@kiit.ac.in" };
@@ -48,7 +48,7 @@ const stats = async () =>
 
 const post = async (feedback = "bahut accha padhate hain") => {
   const { status, body, problems } = await call(author, "post", "/v2/reviews", {
-    body: { facultyId: "f-1", rating: 4, feedback },
+    body: { facultyId: "f-1", criteria: stars(4), feedback },
   });
   expect(problems).toEqual([]);
   expect(status).toBe(201);
@@ -153,7 +153,7 @@ describe("reviews", () => {
     const { id } = await post();
     await moderateNext(db, allow);
 
-    await edit(id, { rating: 2 });
+    await edit(id, { criteria: stars(2) });
     await edit(id, { feedback: "bahut accha padhate hain" });
     expect(await moderateNext(db, flag)).toBe(false);
 
@@ -200,7 +200,7 @@ describe("reviews", () => {
   it("queues nothing when the review is refused", async () => {
     await post();
     const second = await call(author, "post", "/v2/reviews", {
-      body: { facultyId: "f-1", rating: 1, feedback: "again" },
+      body: { facultyId: "f-1", criteria: stars(1), feedback: "again" },
     });
     expect(second.status).toBe(409);
     expect(await db.select().from(moderationJobs)).toHaveLength(1);

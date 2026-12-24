@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/db/client";
 import { faculty, reviews, users } from "../src/db/schema";
 import { applyTestMigrations, env } from "./env";
-import { call, type TestUser } from "./helpers";
+import { call, stars, type TestUser } from "./helpers";
 
 const db = createDb(env.DB);
 const student: TestUser = { uid: "uid-terms", email: "terms@kiit.ac.in" };
@@ -46,7 +46,7 @@ describe("terms acceptance", () => {
     const blocked = [
       await call(student, "post", "/v2/reviews", {
         ...v2,
-        body: { facultyId: "f-2", rating: 4, feedback: "Good." },
+        body: { facultyId: "f-2", criteria: stars(4), feedback: "Good." },
       }),
       await call(student, "put", "/v2/reviews/{reviewId}/vote", {
         ...v2,
@@ -93,7 +93,7 @@ describe("terms acceptance", () => {
 
     const write = await call(student, "post", "/v2/reviews", {
       ...v2,
-      body: { facultyId: "f-2", rating: 4, feedback: "Good." },
+      body: { facultyId: "f-2", criteria: stars(4), feedback: "Good." },
     });
     expect(write.status).toBe(201);
   });
@@ -111,7 +111,7 @@ describe("terms acceptance", () => {
     const me = await call(fresh, "get", "/v2/me");
     expect(me.body).toMatchObject({ termsAcceptanceRequired: true });
     const write = await call(fresh, "post", "/v2/reviews", {
-      body: { facultyId: "f-2", rating: 4, feedback: "Good." },
+      body: { facultyId: "f-2", criteria: stars(4), feedback: "Good." },
     });
     expect(write.status).toBe(201);
     const recorded = await call(fresh, "post", "/v2/me/terms", {

@@ -79,11 +79,23 @@ Fields of a review:
 | Field | Needed to create | Value |
 |---|---|---|
 | `facultyId` | Yes | Can't be changed later |
-| `rating` | Yes | 1 to 5, decimals allowed |
 | `feedback` | Yes | Up to 2,000 characters |
-| `criteria` | No | Any of `teaching`, `grading`, `attendance`, `approachability`, each a whole number from 1 to 5 |
+| `criteria` | Yes | All four star ratings, see below |
 | `course` | No | Up to 100 characters |
 | `semester` | No | Up to 50 characters |
+
+The four star ratings are whole numbers from 1 to 5:
+
+| Field | Rates | 1 star | 5 stars |
+|---|---|---|---|
+| `teaching` | Teaching | Poor | Great |
+| `grading` | Marks | Poor | Great |
+| `approachability` | Behaviour | Poor | Great |
+| `attendance` | Attendance | Very strict | Easy |
+
+The server calculates the overall `rating` as the average of the four. Sending `rating` answers `400`. An edit that changes one star rating must send all four. A teacher's `criteriaAverages` has the average of each, and `avgRating` is the average of the overall ratings.
+
+Older reviews have only an overall rating. It stands in for each missing star rating: exactly in the teacher's averages, and rounded to a whole star on the review. If v1 saved a separate teaching, behaviour or marks rating, that is used instead.
 
 A review appears at once and is then checked in the background. If the [AI check](moderation-model.md) flags it, its `status` becomes `hidden`. Text with banned words is refused straight away with `422 CONTENT_REJECTED`. Replies work the same way.
 
@@ -152,7 +164,7 @@ Every error has the same shape. Use `code` in the app, not `message`. `fields` a
   "error": {
     "code": "VALIDATION_FAILED",
     "message": "...",
-    "fields": { "rating": "OUT_OF_RANGE" },
+    "fields": { "criteria.teaching": "OUT_OF_RANGE" },
     "requestId": "..."
   }
 }

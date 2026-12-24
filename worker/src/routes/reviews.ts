@@ -28,21 +28,22 @@ export function toReview(
 ) {
   const isMine = row.userId === viewerId;
   const feedback = isMine ? row.feedback : (row.maskedFeedback ?? row.feedback);
-  const criteria = Object.fromEntries(
-    Object.entries({
-      teaching: row.teaching,
-      grading: row.grading,
-      attendance: row.attendance,
-      approachability: row.approachability,
-    }).filter(([, value]) => value !== null),
-  );
+  // Older reviews lack some of the four, filled in as in `FACULTY_STATS` but
+  // rounded: clients read whole stars here.
+  const stars = (...values: (number | null)[]) =>
+    Math.round(values.find((value) => value !== null) ?? row.rating);
   return {
     id: row.id,
     facultyId: row.facultyId,
     author: { id: row.userId, anonName },
     rating: row.rating,
     ...(feedback && { feedback }),
-    ...(Object.keys(criteria).length > 0 && { criteria }),
+    criteria: {
+      teaching: stars(row.teaching, row.legacyTeachingRating),
+      grading: stars(row.grading, row.legacyMarksRating),
+      attendance: stars(row.attendance),
+      approachability: stars(row.approachability, row.legacyBehaviourRating),
+    },
     ...(row.course && { course: row.course }),
     ...(row.semester && { semester: row.semester }),
     createdAt: row.createdAt,
@@ -204,25 +205,33 @@ export async function insertReview(
 
 const text = z.string().trim().min(1);
 const score = z.number().int().min(1).max(5);
-export const reviewFields = {
-  rating: z.number().min(1).max(5),
+const reviewFields = {
   feedback: text.max(2000),
-  criteria: z
-    .strictObject({
-      teaching: score.optional(),
-      grading: score.optional(),
-      attendance: score.optional(),
-      approachability: score.optional(),
-    })
-    .refine((value) => Object.keys(value).length > 0),
+  criteria: z.strictObject({
+    teaching: score,
+    grading: score,
+    attendance: score,
+    approachability: score,
+  }),
   course: text.max(100),
   semester: text.max(50),
 };
 
+type Criteria = z.infer<typeof reviewFields.criteria>;
+/** The four ratings and their average, which is the overall rating. */
+const withRating = (criteria: Criteria) => ({
+  ...criteria,
+  rating:
+    (criteria.teaching +
+      criteria.grading +
+      criteria.attendance +
+      criteria.approachability) /
+    4,
+});
+
 const createSchema = z.strictObject({
   facultyId: opaqueId,
   ...reviewFields,
-  criteria: reviewFields.criteria.optional(),
   course: reviewFields.course.optional(),
   semester: reviewFields.semester.optional(),
 });
@@ -263,7 +272,7 @@ routes.post("/", validate("json", createSchema), async (c) => {
     facultyId,
     feedback,
     maskedFeedback: check.action === "mask" ? check.masked : null,
-    ...criteria,
+    ...withRating(criteria),
     ...rest,
     status: "published",
   });
@@ -307,7 +316,6 @@ async function ownReview(
 
 const updateSchema = z
   .strictObject({
-    rating: reviewFields.rating.optional(),
     feedback: reviewFields.feedback.optional(),
     criteria: reviewFields.criteria.optional(),
     course: reviewFields.course.optional(),
@@ -315,8 +323,8 @@ const updateSchema = z
   })
   .refine((value) => Object.keys(value).length > 0);
 
-// Edits in place, so a failed edit can't lose the review. Omitted fields, and
-// omitted criteria, keep their values.
+// Edits in place, so a failed edit can't lose the review. Omitted fields keep
+// their values.
 routes.patch(
   "/:reviewId",
   reviewParam,
@@ -350,7 +358,7 @@ routes.patch(
         .update(reviews)
         .set({
           ...rest,
-          ...criteria,
+          ...(criteria && withRating(criteria)),
           ...(feedback !== undefined && { feedback }),
           ...masked,
           updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
