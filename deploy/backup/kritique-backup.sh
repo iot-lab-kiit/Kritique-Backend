@@ -1,5 +1,6 @@
 #!/bin/sh
-# Backs up and restores the production SQLite database. Guide: docs/production.md.
+# Backs up and restores the v2 SQLite database. Guides: docs/production.md, docs/staging.md.
+# Without OFFSITE_BUCKET (staging), backups stay on the server.
 #   run              back up now, then every BACKUP_INTERVAL_SECONDS
 #   once             back up now: snapshot, check, copy off-site, download and check
 #   list             show local and off-site backups
@@ -10,7 +11,7 @@ umask 077
 DATA=/data
 BACKUPS=/backups
 DB=$DATA/kritique.db
-REMOTE="offsite:${OFFSITE_BUCKET:?OFFSITE_BUCKET is not set}/${OFFSITE_PREFIX:-kritique-production}"
+REMOTE=${OFFSITE_BUCKET:+offsite:$OFFSITE_BUCKET/${OFFSITE_PREFIX:-kritique-production}}
 LOCAL_DAYS=14
 OFFSITE_DAYS=30
 
@@ -37,17 +38,23 @@ once() {
   mv "$tmp/$name.gz" "$BACKUPS/$name.gz"
   echo "backup ok: $name.gz ($counts)"
 
+  if [ -n "$REMOTE" ]; then copy_offsite; fi
+
+  # Old backups go only after a new one is proven good.
+  find "$BACKUPS" -maxdepth 1 -name 'kritique-*.db.gz' -mtime +$LOCAL_DAYS -delete
+  touch "$BACKUPS/.last-ok"
+}
+
+# Part of once(): uses its $name, $tmp and $counts.
+copy_offsite() {
   rclone copyto "$BACKUPS/$name.gz" "$REMOTE/backups/$name.gz" || fail "off-site copy"
   rclone copyto "$REMOTE/backups/$name.gz" "$tmp/check.db.gz" || fail "off-site download"
   gunzip "$tmp/check.db.gz" || fail "the off-site copy is damaged"
   [ "$(check_db "$tmp/check.db")" = "$counts" ] || fail "the off-site copy does not match"
   echo "off-site ok: backups/$name.gz"
 
-  # Old backups go only after a new one is proven good.
-  find "$BACKUPS" -maxdepth 1 -name 'kritique-*.db.gz' -mtime +$LOCAL_DAYS -delete
   rclone delete "$REMOTE/backups" --include 'kritique-*.db.gz' --min-age ${OFFSITE_DAYS}d ||
     echo "warning: could not remove old off-site backups" >&2
-  touch "$BACKUPS/.last-ok"
 }
 
 restore() {
@@ -60,6 +67,7 @@ restore() {
   if [ -f "$BACKUPS/$name" ]; then
     cp "$BACKUPS/$name" "$tmp/file"
   else
+    [ -n "$REMOTE" ] || fail "'$name' was not found"
     case "$name" in */*) path=$name ;; *) path=backups/$name ;; esac
     rclone copyto "$REMOTE/$path" "$tmp/file" || fail "could not download '$name'"
     # rclone succeeds without copying anything when the file doesn't exist.
@@ -73,7 +81,7 @@ restore() {
   rm -f "$tmp/restore.db-wal" "$tmp/restore.db-shm"
   mv "$tmp/restore.db" "$DATA/restore.db"
   echo "Ready: $name ($counts)"
-  echo "Nothing has changed yet. Restart the api service to switch to it."
+  echo "Nothing has changed yet. To switch to it, run 'kill 1' in the API's terminal."
   echo "To cancel instead: rm /data/restore.db"
 }
 
@@ -90,8 +98,10 @@ case "${1:-}" in
   list)
     echo "Local:"
     ls -1 "$BACKUPS"
-    echo "Off-site:"
-    rclone lsf -R --files-only "$REMOTE"
+    if [ -n "$REMOTE" ]; then
+      echo "Off-site:"
+      rclone lsf -R --files-only "$REMOTE"
+    fi
     ;;
   restore) restore "${2:-}" ;;
   *) fail "usage: kritique-backup run|once|list|restore <name>" ;;
