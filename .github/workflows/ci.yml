@@ -301,7 +301,8 @@ jobs:
           backup kritique-backup once
           name=$(backup ls /backups)
           backup sqlite3 /data/kritique.db "UPDATE universities SET slug = 'changed'"
-          curl -sf http://127.0.0.1:8080/v2/universities | grep -q '"slug":"changed"'
+          # Read the file: the API caches this list in memory until it restarts.
+          [ "$(backup sqlite3 /data/kritique.db 'SELECT slug FROM universities')" = changed ]
           backup kritique-backup restore "$name"
           docker restart v2 >/dev/null
           for _ in $(seq 1 30); do
