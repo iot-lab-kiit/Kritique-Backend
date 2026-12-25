@@ -15,7 +15,7 @@ Names differ from staging's (`v2`, `v2-data`) on purpose. Both stacks share one 
 ### Off-site storage
 Create a **private** bucket in any S3-compatible storage, such as Cloudflare R2, and an access key limited to that bucket with read and write access. Backups hold student emails and names, so never make the bucket public, and give access to maintainers only.
 
-The stack won't start without this. A backup that exists only on the same server is lost along with it.
+The stack starts without this, and the backup log then says `off-site copy is off`. **Set it up before loading real data (section 4).** A backup that exists only on the same server is lost along with it.
 
 On Cloudflare R2:
 
@@ -33,7 +33,8 @@ On Cloudflare R2:
    ```sh
    # Must be the Firebase project the live app signs in with, or nobody keeps their account.
    FIREBASE_PROJECT_ID=iot-teacher-review
-   OFFSITE_BUCKET=kritique-backups
+   # Leave the OFFSITE_ values empty until the bucket exists. Then: kritique-backups
+   OFFSITE_BUCKET=
    # rclone provider name: Cloudflare, AWS, Minio, or Other
    OFFSITE_PROVIDER=Cloudflare
    # R2: https://<account-id>.r2.cloudflarestorage.com. Leave empty for AWS.
@@ -68,7 +69,7 @@ curl -s https://kritique.iotkiit.in/v2/universities    # lists KIIT
 curl -s -o /dev/null -w '%{http_code}\n' https://kritique.iotkiit.in/v2/me    # 401
 ```
 
-**Logs → backup** should show `backup ok` and `off-site ok`. Add an external uptime check on `/readyz`.
+**Logs → backup** should show `backup ok`, and `off-site ok` once the bucket is set. Add an external uptime check on `/readyz`.
 
 ## Account deletion
 

@@ -46,13 +46,14 @@ services:
       api:
         condition: service_healthy
     environment:
-      OFFSITE_BUCKET: ${OFFSITE_BUCKET:?set OFFSITE_BUCKET in the Environment tab}
+      # Empty: backups stay on this server only. Set it before loading real data.
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-}
       RCLONE_CONFIG_OFFSITE_TYPE: s3
       RCLONE_CONFIG_OFFSITE_PROVIDER: ${OFFSITE_PROVIDER:-Cloudflare}
       RCLONE_CONFIG_OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT:-}
       RCLONE_CONFIG_OFFSITE_REGION: ${OFFSITE_REGION:-}
-      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY_ID:?set OFFSITE_ACCESS_KEY_ID in the Environment tab}
-      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_ACCESS_KEY:?set OFFSITE_SECRET_ACCESS_KEY in the Environment tab}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_ACCESS_KEY:-}
       # Bucket-scoped keys can't create or list buckets.
       RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET: "true"
       # All settings come from the environment; there is no config file.
