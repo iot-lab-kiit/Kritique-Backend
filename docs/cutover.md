@@ -78,13 +78,13 @@ bun scripts/migrate-from-mongo.ts verify --out ~/kritique-migration/out
 
 ## 4. Cutover
 
-Announce the window in the app (Remote Config banner) at least a day ahead.
+Announce the window at least a day ahead, for example in the college groups. The released app has no way to show a banner.
 
 1. **v1 read-only.** Point Render's `MONGO_URI` at a MongoDB user with the `read` role only, then redeploy. Reads keep working and writes fail. Nothing written to v1 after this point can be lost.
 2. **Final snapshot and migration.** Repeat steps 1–2 on the now-frozen data. Then run `bun run migrate`, `apply` and `verify` against a fresh local file, as in the rehearsal. Don't continue unless `verify` passes. Then load that file into production (`docs/production.md` section 4).
 3. **Release.** Ship the app build that talks to v2. Keep the old version allowed at first.
 4. **Watch for a day.** Check the v2 service logs and error rates, and test real sign-ins.
-5. **Force update.** Raise the Remote Config minimum version so the remaining v1 clients update.
+5. **Force update.** Apps already released have no Remote Config, so v1 has to turn them away. On Render, set `APP_VERSION` to the new version and `ENFORCE_APP_VERSION` to `true`. Every request from the old app then gets "New Update Found! Please update the app.", and the app's own Play update prompt offers the new version. The v2 app doesn't call v1, so it isn't affected. Remote Config (IoT-Teacher-Review-App#175) covers later updates.
 6. **Shut down v1.** Once v1 traffic has stopped: take a last backup, suspend the Render service, then delete it and the v1 code in a separate PR. Keep the final Mongo archive (encrypted, off this laptop too) until a production restore has been tested (`docs/production.md`).
 
 ## 5. Rollback plan

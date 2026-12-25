@@ -1,6 +1,6 @@
 #!/bin/sh
 # Backs up and restores the v2 SQLite database. Guides: docs/production.md, docs/staging.md.
-# Without OFFSITE_BUCKET (staging), backups stay on the server.
+# Without OFFSITE_BUCKET, backups stay on the server.
 #   run              back up now, then every BACKUP_INTERVAL_SECONDS
 #   once             back up now: snapshot, check, copy off-site, download and check
 #   list             show local and off-site backups
@@ -38,7 +38,11 @@ once() {
   mv "$tmp/$name.gz" "$BACKUPS/$name.gz"
   echo "backup ok: $name.gz ($counts)"
 
-  if [ -n "$REMOTE" ]; then copy_offsite; fi
+  if [ -n "$REMOTE" ]; then
+    copy_offsite
+  else
+    echo "off-site copy is off: OFFSITE_BUCKET is not set"
+  fi
 
   # Old backups go only after a new one is proven good.
   find "$BACKUPS" -maxdepth 1 -name 'kritique-*.db.gz' -mtime +$LOCAL_DAYS -delete
