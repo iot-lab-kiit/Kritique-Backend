@@ -17,6 +17,13 @@ Create a **private** bucket in any S3-compatible storage, such as Cloudflare R2,
 
 The stack won't start without this. A backup that exists only on the same server is lost along with it.
 
+On Cloudflare R2:
+
+1. **R2 object storage → Create bucket**, named `kritique-backups`. Leave public access off.
+2. On the R2 overview page, next to **API Tokens**, select **Manage → Create Account API token**. Choose **Object Read & Write**, limited to this bucket. An account token keeps working if the person who made it leaves.
+3. Copy the **Access Key ID** and **Secret Access Key** straight into Dokploy. The secret is shown only once.
+4. The endpoint is `https://<account-id>.r2.cloudflarestorage.com`. The account ID is in the Cloudflare dashboard.
+
 ### Dokploy service
 1. In the `Kritique` project: **Create Service → Compose**, named `production`, type **Docker Compose**.
 2. **Provider**: this repo, branch `main`, **Compose Path** `./deploy/compose.production.yaml`.
@@ -25,8 +32,8 @@ The stack won't start without this. A backup that exists only on the same server
 
    ```sh
    # Must be the Firebase project the live app signs in with, or nobody keeps their account.
-   FIREBASE_PROJECT_ID=
-   OFFSITE_BUCKET=
+   FIREBASE_PROJECT_ID=iot-teacher-review
+   OFFSITE_BUCKET=kritique-backups
    # rclone provider name: Cloudflare, AWS, Minio, or Other
    OFFSITE_PROVIDER=Cloudflare
    # R2: https://<account-id>.r2.cloudflarestorage.com. Leave empty for AWS.
@@ -50,22 +57,22 @@ The stack won't start without this. A backup that exists only on the same server
    APPLE_APP_ID=
    ```
 
-5. **Domains → Add Domain**: service `api`, container port `8080`, path `/`. Use a one-level name such as `kritique-api.iotkiit.in`, with the same HTTPS setting as staging (`docs/staging.md`, "Behind Cloudflare"). The released app will use this address, so choose one that won't change.
+5. **Domains → Add Domain**: service `api`, container port `8080`, path `/`. Host `kritique.iotkiit.in`, with the same HTTPS setting as staging (`docs/staging.md`, "Behind Cloudflare"). The released app and shared links use this address, so it must not change.
 6. **Deploy**.
 
 ### Check
 ```sh
-curl -i https://<domain>/healthz            # 200
-curl -i https://<domain>/readyz             # 200
-curl -s https://<domain>/v2/universities    # lists KIIT
-curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/v2/me    # 401
+curl -i https://kritique.iotkiit.in/healthz            # 200
+curl -i https://kritique.iotkiit.in/readyz             # 200
+curl -s https://kritique.iotkiit.in/v2/universities    # lists KIIT
+curl -s -o /dev/null -w '%{http_code}\n' https://kritique.iotkiit.in/v2/me    # 401
 ```
 
 **Logs → backup** should show `backup ok` and `off-site ok`. Add an external uptime check on `/readyz`.
 
 ## Account deletion
 
-Google Play needs a public page about deleting accounts: `https://<domain>/delete-account`. Enter it in Play Console → **App content** → **Data safety**, as the link for deleting an account.
+Google Play needs a public page about deleting accounts: `https://kritique.iotkiit.in/delete-account`. Enter it in Play Console → **App content** → **Data safety**, as the link for deleting an account.
 
 Deleting an account also deletes its Firebase sign-in. That needs `FCM_SERVICE_ACCOUNT_BASE64` with the **Firebase Authentication Admin** role (`worker/README.md`). Until the key is there, the log shows `firebase_deletion_off` and those deletions wait.
 
